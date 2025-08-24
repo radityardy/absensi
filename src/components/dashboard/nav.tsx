@@ -34,10 +34,10 @@ const adminNavItems = [
 ];
 
 const employeeNavItems = [
-  { href: '/dashboard/employee', icon: LayoutDashboard, label: 'Dashboard' },
-  { href: '/dashboard/employee/schedule', icon: Calendar, label: 'My Schedule' },
-  { href: '/dashboard/employee/leave', icon: Plane, label: 'Leave Request' },
-  { href: '/dashboard/employee/swap', icon: Replace, label: 'Swap Request' },
+    { href: '/dashboard/employee', icon: LayoutDashboard, label: 'Dashboard' },
+    { href: '/dashboard/employee', icon: Calendar, label: 'My Schedule' },
+    { href: '/dashboard/employee', icon: Plane, label: 'Leave Request' },
+    { href: '/dashboard/employee', icon: Replace, label: 'Swap Request' },
 ];
 
 export function Nav() {
@@ -56,11 +56,11 @@ export function Nav() {
         </SidebarHeader>
         <SidebarMenu>
           {navItems.map((item) => (
-            <SidebarMenuItem key={item.href}>
-              <Link href={isAdmin ? item.href : '/dashboard/employee'}>
+            <SidebarMenuItem key={item.href + item.label}>
+              <Link href={item.href}>
                 <SidebarMenuButton
                   asChild
-                  isActive={pathname === item.href || (item.href !== '/dashboard/admin' && item.href !== '/dashboard/employee' && pathname.startsWith(item.href))}
+                  isActive={pathname === item.href}
                   className="w-full"
                 >
                   <span>
