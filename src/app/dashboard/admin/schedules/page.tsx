@@ -1,17 +1,17 @@
 'use client';
 
 import * as React from 'react';
-import { addDays, format, startOfWeek, subDays, eachDayOfInterval } from 'date-fns';
+import { addDays, format, startOfWeek, subDays } from 'date-fns';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { users, leaveRequests as initialLeaveRequests } from '@/lib/data';
+import { users } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
-import type { Shift } from '@/lib/types';
-
-type Jobdesk = 'WA' | 'Email';
+import type { Shift, Jobdesk } from '@/lib/types';
+import { scheduleStore } from '@/lib/store';
+import type { ScheduleData } from '@/lib/store';
 
 const allShifts: Shift[] = ['Unassigned', 'Pagi 1', 'Pagi 2', 'Middle', 'Siang', 'Malam', 'Off', 'Cuti'];
 const jobdesks: Jobdesk[] = ['WA', 'Email'];
@@ -21,46 +21,6 @@ const getWeekDays = (startDate: Date) => {
     return Array.from({ length: 7 }).map((_, i) => addDays(startDate, i));
 };
 
-interface ScheduleData {
-    [key: string]: { // key is `${userId}-${date}`
-        shift: Shift;
-        jobdesk?: Jobdesk;
-    };
-}
-
-// This is a simplified in-memory store. In a real app, you'd use a state manager like Zustand or Redux.
-const scheduleStore: {
-  data: ScheduleData;
-  listeners: Set<() => void>;
-  update: (updater: (prev: ScheduleData) => ScheduleData) => void;
-  subscribe: (listener: () => void) => () => void;
-} = {
-  data: {},
-  listeners: new Set(),
-  update(updater) {
-    this.data = updater(this.data);
-    this.listeners.forEach((l) => l());
-  },
-  subscribe(listener) {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  },
-};
-
-// Pre-fill schedule with approved leave
-initialLeaveRequests.forEach(req => {
-    if (req.status === 'Approved') {
-        const dates = eachDayOfInterval({ start: req.startDate, end: req.endDate });
-        dates.forEach(date => {
-            const key = `${req.userId}-${format(date, 'yyyy-MM-dd')}`;
-            scheduleStore.data[key] = { shift: 'Cuti', jobdesk: undefined };
-        });
-    }
-});
-
-
-export { scheduleStore };
-
 export default function AdminSchedulesPage() {
   const [weekStartDate, setWeekStartDate] = React.useState(startOfWeek(new Date(), { weekStartsOn: 1 }));
   const [scheduleData, setScheduleData] = React.useState<ScheduleData>(scheduleStore.data);
@@ -68,7 +28,7 @@ export default function AdminSchedulesPage() {
 
   React.useEffect(() => {
     const unsubscribe = scheduleStore.subscribe(() => {
-      setScheduleData(scheduleStore.data);
+      setScheduleData({...scheduleStore.data}); // Trigger re-render with a new object
     });
     return unsubscribe;
   }, []);
@@ -85,9 +45,10 @@ export default function AdminSchedulesPage() {
 
   const getAssignedShiftsForDay = (date: Date) => {
       const assignedShifts: { shift: Shift, jobdesk?: Jobdesk }[] = [];
+      const dateString = format(date, 'yyyy-MM-dd');
       employeeUsers.forEach(user => {
-          const key = `${user.id}-${format(date, 'yyyy-MM-dd')}`;
-          if (scheduleData[key] && scheduleData[key].shift !== 'Unassigned' && scheduleData[key].shift !== 'Off') {
+          const key = `${user.id}-${dateString}`;
+          if (scheduleData[key] && scheduleData[key].shift !== 'Unassigned' && scheduleData[key].shift !== 'Off' && scheduleData[key].shift !== 'Cuti') {
               assignedShifts.push(scheduleData[key]);
           }
       });
@@ -102,51 +63,48 @@ export default function AdminSchedulesPage() {
         
         const assignedShiftsOnDay = getAssignedShiftsForDay(date);
         
-        // Prevent changing from Cuti
         if (newScheduleData[key]?.shift === 'Cuti') {
             toast({
                 variant: 'destructive',
-                title: 'Tidak Dapat Diubah',
-                description: 'Jadwal cuti tidak dapat diubah dari halaman ini.',
+                title: 'Cannot Change Leave Schedule',
+                description: 'Leave schedules cannot be changed from this page.',
             });
             return prev;
         }
 
-        const assignedJobdesks = assignedShiftsOnDay
-            .filter(s => ['Pagi 1', 'Pagi 2', 'Middle'].includes(s.shift) && s.jobdesk)
-            .map(s => s.jobdesk);
-
-        if (newShift !== 'Unassigned' && newShift !== 'Off' && newShift !== 'Cuti') {
-            const isShiftTaken = assignedShiftsOnDay.some(s => s.shift === newShift);
-            if (isShiftTaken) {
-                toast({
-                    variant: 'destructive',
-                    title: 'Shift Sudah Diambil',
-                    description: `Shift "${newShift}" sudah ditugaskan kepada karyawan lain pada hari ini.`,
-                });
-                return prev;
-            }
+        const isShiftTaken = assignedShiftsOnDay.some(s => s.shift === newShift && (newShift === 'Pagi 1' || newShift === 'Pagi 2' || newShift === 'Middle' || newShift === 'Siang' || newShift === 'Malam'));
+        if (isShiftTaken) {
+            toast({
+                variant: 'destructive',
+                title: 'Shift Already Taken',
+                description: `Shift "${newShift}" is already assigned to another employee on this day.`,
+            });
+            return prev;
         }
-
-        const isPagi1Taken = assignedShiftsOnDay.some(s => s.shift === 'Pagi 1');
-        const isPagi2Taken = assignedShiftsOnDay.some(s => s.shift === 'Pagi 2');
-
+        
         let newJobdesk: Jobdesk | undefined = undefined;
-        const needsJobdesk = (newShift === 'Pagi 1' || newShift === 'Pagi 2') || (newShift === 'Middle' && (!isPagi1Taken || !isPagi2Taken));
+        const currentData = newScheduleData[key];
+
+        // Determine if jobdesk is needed
+        const needsJobdesk = (newShift === 'Pagi 1' || newShift === 'Pagi 2') || 
+                              (newShift === 'Middle' && !getAssignedShiftsForDay(date).some(s => s.shift === 'Pagi 1') && !getAssignedShiftsForDay(date).some(s => s.shift === 'Pagi 2'));
 
         if (needsJobdesk) {
-            if (assignedJobdesks.includes('WA')) {
+            const assignedJobdesks = getAssignedShiftsForDay(date)
+                .filter(s => (s.shift === 'Pagi 1' || s.shift === 'Pagi 2' || s.shift === 'Middle') && s.jobdesk)
+                .map(s => s.jobdesk);
+
+            if (!assignedJobdesks.includes('WA')) {
+                newJobdesk = 'WA';
+            } else if (!assignedJobdesks.includes('Email')) {
                 newJobdesk = 'Email';
-            } else if (assignedJobdesks.includes('Email')) {
-                newJobdesk = 'WA';
             } else {
-                newJobdesk = 'WA';
+                 newJobdesk = undefined;
             }
         }
-
+        
         newScheduleData[key] = { shift: newShift, jobdesk: newJobdesk };
 
-        // Auto-fill logic
         const isMonday = date.getDay() === 1;
         const isAutoFillShift = ['Middle', 'Siang', 'Malam'].includes(newShift);
 
@@ -156,10 +114,14 @@ export default function AdminSchedulesPage() {
                 const nextDayKey = `${userId}-${format(nextDay, 'yyyy-MM-dd')}`;
                 const dayOfWeek = nextDay.getDay();
 
-                if (dayOfWeek >= 2 && dayOfWeek <= 5) {
-                    newScheduleData[nextDayKey] = { shift: newShift, jobdesk: undefined };
-                } else if (dayOfWeek === 6 || dayOfWeek === 0) {
-                     newScheduleData[nextDayKey] = { shift: 'Off', jobdesk: undefined };
+                if (dayOfWeek >= 1 && dayOfWeek <= 5) { // Monday to Friday
+                    if (newScheduleData[nextDayKey]?.shift !== 'Cuti') {
+                       newScheduleData[nextDayKey] = { shift: newShift, jobdesk: undefined };
+                    }
+                } else if (dayOfWeek === 6 || dayOfWeek === 0) { // Saturday, Sunday
+                     if (newScheduleData[nextDayKey]?.shift !== 'Cuti') {
+                        newScheduleData[nextDayKey] = { shift: 'Off', jobdesk: undefined };
+                     }
                 }
             }
         }
@@ -220,13 +182,15 @@ export default function AdminSchedulesPage() {
                     const currentShiftData = scheduleData[key];
                     const currentShift = currentShiftData?.shift || 'Unassigned';
                     const currentJobdesk = currentShiftData?.jobdesk;
+                    const isLeave = currentShift === 'Cuti';
 
                     const assignedShiftsOnDay = getAssignedShiftsForDay(date);
+                    
                     const isPagi1Taken = assignedShiftsOnDay.some(s => s.shift === 'Pagi 1');
                     const isPagi2Taken = assignedShiftsOnDay.some(s => s.shift === 'Pagi 2');
                     
-                    const showJobdesk = (currentShift === 'Pagi 1' || currentShift === 'Pagi 2') || (currentShift === 'Middle' && !isPagi1Taken && !isPagi2Taken);
-                    const isLeave = currentShift === 'Cuti';
+                    const showJobdesk = (currentShift === 'Pagi 1' || currentShift === 'Pagi 2') || 
+                                        (currentShift === 'Middle' && (!isPagi1Taken || !isPagi2Taken));
 
                     return (
                       <TableCell key={date.toISOString()} className="text-center">
@@ -241,11 +205,11 @@ export default function AdminSchedulesPage() {
                               </SelectTrigger>
                               <SelectContent>
                                 {allShifts.map(shift => {
-                                  const isTaken = assignedShiftsOnDay.some(s => s.shift === shift && shift !== 'Unassigned' && shift !== 'Off');
+                                  const isTaken = assignedShiftsOnDay.some(s => s.shift === shift && (shift === 'Pagi 1' || shift === 'Pagi 2' || shift === 'Middle' || shift === 'Siang' || shift === 'Malam'));
                                   const isDisabled = isTaken && currentShift !== shift;
 
                                   return (
-                                    <SelectItem key={shift} value={shift} disabled={isDisabled}>
+                                    <SelectItem key={shift} value={shift} disabled={isDisabled || isLeave}>
                                       {shift}
                                     </SelectItem>
                                   )

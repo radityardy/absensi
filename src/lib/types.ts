@@ -36,6 +36,7 @@ export type SwapRequest = {
 };
 
 export type Shift = 'Pagi 1' | 'Pagi 2' | 'Middle' | 'Siang' | 'Malam' | 'Off' | 'Unassigned' | 'Cuti';
+export type Jobdesk = 'WA' | 'Email';
 
 export type AttendanceLog = {
   id: string;
