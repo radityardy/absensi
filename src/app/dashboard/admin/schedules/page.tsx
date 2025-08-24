@@ -10,15 +10,28 @@ import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { users } from '@/lib/data';
 
-const shifts: ('Morning' | 'Afternoon' | 'Night' | 'Off')[] = ['Morning', 'Afternoon', 'Night', 'Off'];
+type Shift = 'Pagi 1' | 'Pagi 2' | 'Middle' | 'Siang' | 'Malam' | 'Off';
+type Jobdesk = 'WA' | 'Email';
+
+const shifts: Shift[] = ['Pagi 1', 'Pagi 2', 'Middle', 'Siang', 'Malam', 'Off'];
+const jobdesks: Jobdesk[] = ['WA', 'Email'];
 const employeeUsers = users.filter(u => u.role === 'employee');
 
 const getWeekDays = (startDate: Date) => {
     return Array.from({ length: 7 }).map((_, i) => addDays(startDate, i));
 };
 
+interface ScheduleData {
+    [key: string]: {
+        shift: Shift;
+        jobdesk?: Jobdesk;
+    };
+}
+
 export default function AdminSchedulesPage() {
   const [weekStartDate, setWeekStartDate] = React.useState(startOfWeek(new Date(), { weekStartsOn: 1 }));
+  const [scheduleData, setScheduleData] = React.useState<ScheduleData>({});
+  
   const weekDates = getWeekDays(weekStartDate);
 
   const handlePreviousWeek = () => {
@@ -28,6 +41,38 @@ export default function AdminSchedulesPage() {
   const handleNextWeek = () => {
     setWeekStartDate(addDays(weekStartDate, 7));
   };
+  
+  const handleShiftChange = (userId: string, date: Date, shift: Shift) => {
+      const key = `${userId}-${format(date, 'yyyy-MM-dd')}`;
+      const needsJobdesk = ['Pagi 1', 'Pagi 2', 'Middle'].includes(shift);
+      
+      setScheduleData(prev => ({
+          ...prev,
+          [key]: {
+              ...prev[key],
+              shift: shift,
+              // Reset jobdesk if the new shift doesn't require one
+              // or set a default if it does and wasn't set
+              jobdesk: needsJobdesk ? (prev[key]?.jobdesk || 'WA') : undefined
+          }
+      }));
+  }
+
+  const handleJobdeskChange = (userId: string, date: Date, jobdesk: Jobdesk) => {
+      const key = `${userId}-${format(date, 'yyyy-MM-dd')}`;
+      setScheduleData(prev => ({
+          ...prev,
+          [key]: {
+              ...prev[key],
+              jobdesk: jobdesk
+          }
+      }));
+  }
+
+  const getInitialShift = (date: Date): Shift => {
+      const dayOfWeek = date.getDay();
+      return (dayOfWeek === 0 || dayOfWeek === 6) ? 'Off' : 'Pagi 1';
+  }
 
   return (
     <Card>
@@ -50,9 +95,9 @@ export default function AdminSchedulesPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="min-w-[200px]">Employee</TableHead>
+                <TableHead className="min-w-[200px] sticky left-0 bg-card z-10">Employee</TableHead>
                 {weekDates.map(date => (
-                  <TableHead key={date.toISOString()} className="text-center min-w-[150px]">
+                  <TableHead key={date.toISOString()} className="text-center min-w-[250px]">
                     <div>{format(date, 'EEE')}</div>
                     <div className="text-xs font-normal text-muted-foreground">{format(date, 'dd MMM')}</div>
                   </TableHead>
@@ -62,25 +107,48 @@ export default function AdminSchedulesPage() {
             <TableBody>
               {employeeUsers.map(user => (
                 <TableRow key={user.id}>
-                  <TableCell>
-                    <div className="font-medium">{user.name}</div>
-                    <div className="text-sm text-muted-foreground">{user.position}</div>
+                  <TableCell className="font-medium sticky left-0 bg-card z-10">
+                    {user.name}
                   </TableCell>
                   {weekDates.map(date => {
-                    const dayOfWeek = date.getDay();
-                    const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+                    const key = `${user.id}-${format(date, 'yyyy-MM-dd')}`;
+                    const currentShift = scheduleData[key]?.shift || getInitialShift(date);
+                    const currentJobdesk = scheduleData[key]?.jobdesk;
+                    const showJobdeskSelect = ['Pagi 1', 'Pagi 2', 'Middle'].includes(currentShift);
+
                     return (
                       <TableCell key={`${user.id}-${date.toISOString()}`} className="text-center">
-                        <Select defaultValue={isWeekend ? 'Off' : 'Morning'}>
-                          <SelectTrigger className="w-[120px] mx-auto">
-                            <SelectValue placeholder="Select shift" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {shifts.map(shift => (
-                              <SelectItem key={shift} value={shift}>{shift}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <div className="flex items-center justify-center gap-2">
+                            <Select 
+                                value={currentShift} 
+                                onValueChange={(value: Shift) => handleShiftChange(user.id, date, value)}
+                            >
+                              <SelectTrigger className="w-[120px]">
+                                <SelectValue placeholder="Select shift" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {shifts.map(shift => (
+                                  <SelectItem key={shift} value={shift}>{shift}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+
+                            {showJobdeskSelect && (
+                               <Select 
+                                    value={currentJobdesk || 'WA'}
+                                    onValueChange={(value: Jobdesk) => handleJobdeskChange(user.id, date, value)}
+                               >
+                                  <SelectTrigger className="w-[100px]">
+                                    <SelectValue placeholder="Jobdesk" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {jobdesks.map(jobdesk => (
+                                      <SelectItem key={jobdesk} value={jobdesk}>{jobdesk}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                            )}
+                        </div>
                       </TableCell>
                     )
                   })}
