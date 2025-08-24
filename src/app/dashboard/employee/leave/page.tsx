@@ -62,6 +62,12 @@ export default function EmployeeLeavePage() {
       description: 'Permintaan cuti Anda telah berhasil dikirim.',
     });
   };
+  
+  const isDayDisabled = (day: Date) => {
+    const dayOfWeek = day.getDay();
+    // Disable Sunday, Tuesday, Friday, Saturday
+    return dayOfWeek === 0 || dayOfWeek === 2 || dayOfWeek === 5 || dayOfWeek === 6;
+  }
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
@@ -103,7 +109,10 @@ export default function EmployeeLeavePage() {
                   selected={date}
                   onSelect={setDate}
                   numberOfMonths={2}
-                  disabled={{ before: addDays(new Date(), 1) }}
+                  disabled={[
+                    { before: addDays(new Date(), 1) },
+                    isDayDisabled
+                  ]}
                 />
               </PopoverContent>
             </Popover>
