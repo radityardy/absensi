@@ -9,6 +9,7 @@ import { Clock, Fingerprint, LogIn, LogOut, History } from 'lucide-react';
 import { currentUser, leaveRequests, swapRequests, attendanceLogs } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import type { LeaveRequest, SwapRequest } from '@/lib/types';
 
 
 export default function EmployeeDashboard() {
@@ -17,7 +18,30 @@ export default function EmployeeDashboard() {
   const [isShiftOver, setIsShiftOver] = useState(false);
   const { toast } = useToast();
 
+  const [userLeaveRequests, setUserLeaveRequests] = useState<LeaveRequest[]>([]);
+  const [userSwapRequests, setUserSwapRequests] = useState<SwapRequest[]>([]);
+
   useEffect(() => {
+    // Load initial data from localStorage or fallback to mock data
+    const storedLeaveRequests = localStorage.getItem('leaveRequests');
+    const storedSwapRequests = localStorage.getItem('swapRequests');
+    
+    setUserLeaveRequests(storedLeaveRequests ? JSON.parse(storedLeaveRequests) : leaveRequests.filter(r => r.userId === currentUser.id));
+    setUserSwapRequests(storedSwapRequests ? JSON.parse(storedSwapRequests) : swapRequests.filter(r => r.requestingUserId === currentUser.id || r.requestedUserId === currentUser.id));
+
+    const handleStorageChange = () => {
+      const updatedLeave = localStorage.getItem('leaveRequests');
+      const updatedSwap = localStorage.getItem('swapRequests');
+      if (updatedLeave) {
+        setUserLeaveRequests(JSON.parse(updatedLeave));
+      }
+      if (updatedSwap) {
+        setUserSwapRequests(JSON.parse(updatedSwap));
+      }
+    };
+    
+    window.addEventListener('storage', handleStorageChange);
+    
     const timer = setInterval(() => {
       const now = new Date();
       setCurrentTime(now.toLocaleTimeString());
@@ -27,7 +51,11 @@ export default function EmployeeDashboard() {
       setIsShiftOver(now >= shiftEndTime);
 
     }, 1000);
-    return () => clearInterval(timer);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('storage', handleStorageChange);
+    }
   }, []);
 
 
@@ -40,8 +68,6 @@ export default function EmployeeDashboard() {
     });
   };
   
-  const userLeaveRequests = leaveRequests.filter(r => r.userId === currentUser.id);
-  const userSwapRequests = swapRequests.filter(r => r.requestingUserId === currentUser.id);
   const userAttendanceLogs = attendanceLogs.filter(log => log.userId === currentUser.id);
 
   const canCheckOut = isCheckedIn && isShiftOver;
@@ -97,9 +123,9 @@ export default function EmployeeDashboard() {
                     <TableBody>
                         {userAttendanceLogs.map(log => (
                             <TableRow key={log.id}>
-                                <TableCell>{log.checkIn.toLocaleDateString()}</TableCell>
-                                <TableCell>{log.checkIn.toLocaleTimeString()}</TableCell>
-                                <TableCell>{log.checkOut ? log.checkOut.toLocaleTimeString() : 'N/A'}</TableCell>
+                                <TableCell>{new Date(log.checkIn).toLocaleDateString()}</TableCell>
+                                <TableCell>{new Date(log.checkIn).toLocaleTimeString()}</TableCell>
+                                <TableCell>{log.checkOut ? new Date(log.checkOut).toLocaleTimeString() : 'N/A'}</TableCell>
                                 <TableCell>
                                     <Badge variant={log.status === 'On Time' ? 'secondary' : log.status === 'Late' ? 'destructive' : 'outline'}>
                                     {log.status}
@@ -146,7 +172,7 @@ export default function EmployeeDashboard() {
                             <TableBody>
                                 {userLeaveRequests.map(req => (
                                     <TableRow key={req.id}>
-                                        <TableCell>{req.startDate.toLocaleDateString()}</TableCell>
+                                        <TableCell>{new Date(req.startDate).toLocaleDateString()}</TableCell>
                                         <TableCell><Badge variant={req.status === 'Approved' ? 'secondary' : req.status === 'Pending' ? 'outline' : 'destructive'}>{req.status}</Badge></TableCell>
                                     </TableRow>
                                 ))}

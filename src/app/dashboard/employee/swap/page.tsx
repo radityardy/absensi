@@ -24,9 +24,14 @@ export default function EmployeeSwapPage() {
     const [yourShiftDate, setYourShiftDate] = React.useState<Date | undefined>();
     const [theirShiftDate, setTheirShiftDate] = React.useState<Date | undefined>();
     const [colleagueId, setColleagueId] = React.useState<string | undefined>();
-    const [history, setHistory] = React.useState<SwapRequest[]>(initialUserSwapRequests);
+    const [history, setHistory] = React.useState<SwapRequest[]>([]);
     const { toast } = useToast();
     const tomorrow = addDays(new Date(), 1);
+
+    React.useEffect(() => {
+        const storedData = localStorage.getItem('swapRequests');
+        setHistory(storedData ? JSON.parse(storedData) : initialUserSwapRequests);
+    }, []);
 
     const handleSendRequest = () => {
         const selectedColleague = colleagues.find(c => c.id === colleagueId);
@@ -50,8 +55,11 @@ export default function EmployeeSwapPage() {
             requestedUserShift: { date: theirShiftDate, shift: 'Afternoon' }, // Assuming a default shift
             status: 'Pending',
         };
-
-        setHistory(prev => [newRequest, ...prev]);
+        
+        const updatedHistory = [newRequest, ...history];
+        setHistory(updatedHistory);
+        localStorage.setItem('swapRequests', JSON.stringify(updatedHistory));
+        window.dispatchEvent(new Event('storage')); // Notify other components
 
         // Reset form
         setYourShiftDate(undefined);
@@ -153,8 +161,8 @@ export default function EmployeeSwapPage() {
               {history.map(request => (
                 <TableRow key={request.id}>
                   <TableCell>{request.requestedUserName}</TableCell>
-                  <TableCell>{request.requestingUserShift.date.toLocaleDateString()}</TableCell>
-                  <TableCell>{request.requestedUserShift.date.toLocaleDateString()}</TableCell>
+                  <TableCell>{new Date(request.requestingUserShift.date).toLocaleDateString()}</TableCell>
+                  <TableCell>{new Date(request.requestedUserShift.date).toLocaleDateString()}</TableCell>
                   <TableCell>
                     <Badge variant={request.status === 'Approved' ? 'secondary' : request.status === 'Pending' ? 'outline' : 'destructive'}>
                       {request.status}
