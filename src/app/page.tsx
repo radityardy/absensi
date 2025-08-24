@@ -96,7 +96,7 @@ export default function LoginPage() {
               </Button>
             </div>
             <div className="mt-4 text-center text-sm text-muted-foreground">
-              Hint: use 'admin@example.com' or 'alice@example.com' with password: 'password'.
+              Hint: use 'admin@example.com', 'alice@example.com' or 'bob@example.com' with password: 'password'.
             </div>
           </div>
         </CardContent>
