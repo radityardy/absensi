@@ -1,12 +1,12 @@
 'use client';
-import { useState, useEffect, useCallback, memo } from 'react';
+import { useState, useEffect, useCallback, memo, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Clock, Fingerprint, LogIn, LogOut, History, Briefcase, Calendar as CalendarIcon, Send, Replace } from 'lucide-react';
-import { currentUser, users as allUsers, leaveRequests as initialLeaveRequests, swapRequests as initialSwapRequests, attendanceLogs, shiftSchedules } from '@/lib/data';
+import { Clock, Fingerprint, LogIn, LogOut, History, Briefcase, Calendar as CalendarIcon, Send, Replace, Camera, MapPin } from 'lucide-react';
+import { currentUser, users as allUsers, leaveRequests as initialLeaveRequests, swapRequests as initialSwapRequests, attendanceLogs as initialAttendanceLogs, shiftSchedules } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import type { LeaveRequest, SwapRequest, AttendanceLog, User, Jobdesk } from '@/lib/types';
@@ -19,6 +19,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Textarea } from '@/components/ui/textarea';
 import { DateRange } from 'react-day-picker';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 // Memoized Dashboard Component
 const DashboardTab = memo(function DashboardTab() {
@@ -27,8 +29,17 @@ const DashboardTab = memo(function DashboardTab() {
   const [currentDate, setCurrentDate] = useState('');
   const [isShiftOver, setIsShiftOver] = useState(false);
   const { toast } = useToast();
+  
+  const [isCheckInModalOpen, setIsCheckInModalOpen] = useState(false);
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  const [location, setLocation] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const [selfie, setSelfie] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const todayLog = attendanceLogs.find(log => log.userId === currentUser.id && new Date(log.checkIn).toDateString() === new Date().toDateString());
+
+  const todayLog = initialAttendanceLogs.find(log => log.userId === currentUser.id && new Date(log.checkIn).toDateString() === new Date().toDateString());
   const todayShift = todayLog ? todayLog.shift : null;
   const shiftInfo = todayShift ? shiftSchedules[todayShift] : null;
 
@@ -48,17 +59,112 @@ const DashboardTab = memo(function DashboardTab() {
     }, 1000);
     return () => clearInterval(timer);
   }, [shiftInfo]);
+  
+  const requestPermissions = useCallback(async () => {
+    // Request camera permission
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+      setHasCameraPermission(true);
+    } catch (error) {
+      console.error('Error accessing camera:', error);
+      setHasCameraPermission(false);
+      toast({
+        variant: 'destructive',
+        title: 'Camera Access Denied',
+        description: 'Please enable camera permissions in your browser settings.',
+      });
+    }
 
-  const handleCheckInOut = () => {
-    const newStatus = !isCheckedIn;
-    setIsCheckedIn(newStatus);
+    // Request location permission
+    if ("geolocation" in navigator) {
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                setLocation({
+                    latitude: position.coords.latitude,
+                    longitude: position.coords.longitude,
+                });
+                setLocationError(null);
+            },
+            (error) => {
+                console.error('Error getting location:', error);
+                setLocationError('Location access denied. Please enable it in your browser settings.');
+                toast({
+                    variant: 'destructive',
+                    title: 'Location Access Denied',
+                    description: 'Please enable location services.',
+                });
+            }
+        );
+    } else {
+        setLocationError('Geolocation is not supported by this browser.');
+    }
+  }, [toast]);
+  
+  useEffect(() => {
+    if(isCheckInModalOpen) {
+        requestPermissions();
+    } else {
+        // Stop camera stream when modal is closed
+        if (videoRef.current?.srcObject) {
+            const stream = videoRef.current.srcObject as MediaStream;
+            stream.getTracks().forEach(track => track.stop());
+        }
+    }
+  }, [isCheckInModalOpen, requestPermissions]);
+
+  const handleCaptureSelfie = () => {
+    if (videoRef.current && canvasRef.current) {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const context = canvas.getContext('2d');
+      if (context) {
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/png');
+        setSelfie(dataUrl);
+      }
+    }
+  };
+
+
+  const handleConfirmCheckIn = () => {
+    if (!selfie || !location) {
+         toast({
+            variant: 'destructive',
+            title: 'Check-in Failed',
+            description: 'Selfie and location are required for check-in.',
+        });
+        return;
+    }
+     // Here you would typically send the data to your backend
+    console.log({
+        selfie,
+        location,
+        checkInTime: new Date(),
+    });
+    
+    setIsCheckedIn(true);
+    setIsCheckInModalOpen(false);
+    setSelfie(null); // Reset for next time
     toast({
-      title: `Successfully ${newStatus ? 'Checked In' : 'Checked Out'}`,
+      title: 'Successfully Checked In',
+      description: 'Your attendance, selfie, and location have been recorded.',
+    });
+  }
+
+  const handleCheckOut = () => {
+    setIsCheckedIn(false);
+    toast({
+      title: 'Successfully Checked Out',
       description: `Your status has been updated.`,
     });
   };
 
-  const userAttendanceLogs = attendanceLogs.filter(log => log.userId === currentUser.id);
+  const userAttendanceLogs = initialAttendanceLogs.filter(log => log.userId === currentUser.id);
   const canCheckOut = isCheckedIn && isShiftOver;
 
   return (
@@ -80,23 +186,28 @@ const DashboardTab = memo(function DashboardTab() {
                 <div className="text-lg">
                   You are currently <span className="font-bold text-primary">{isCheckedIn ? 'Checked In' : 'Checked Out'}</span>.
                 </div>
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span tabIndex={0}>
-                         <Button size="lg" onClick={handleCheckInOut} disabled={isCheckedIn && !canCheckOut}>
-                           {isCheckedIn ? <LogOut className="mr-2 h-5 w-5" /> : <LogIn className="mr-2 h-5 w-5" />}
-                           {isCheckedIn ? 'Check Out' : 'Check In'}
-                         </Button>
-                      </span>
-                    </TooltipTrigger>
-                    {isCheckedIn && !canCheckOut && (
-                      <TooltipContent>
-                        <p>You can check out 1 hour after your shift ends.</p>
-                      </TooltipContent>
-                    )}
-                  </Tooltip>
-                </TooltipProvider>
+                {isCheckedIn ? (
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                            <span tabIndex={0}>
+                                <Button size="lg" onClick={handleCheckOut} disabled={!canCheckOut}>
+                                    <LogOut className="mr-2 h-5 w-5" /> Check Out
+                                </Button>
+                            </span>
+                            </TooltipTrigger>
+                            {!canCheckOut && (
+                            <TooltipContent>
+                                <p>You can check out 1 hour after your shift ends.</p>
+                            </TooltipContent>
+                            )}
+                        </Tooltip>
+                    </TooltipProvider>
+                ) : (
+                    <Button size="lg" onClick={() => setIsCheckInModalOpen(true)}>
+                         <LogIn className="mr-2 h-5 w-5" /> Check In
+                    </Button>
+                )}
             </div>
              <div className="space-y-2">
                 <h3 className="font-semibold flex items-center gap-2 text-sm"><History className="h-4 w-4" /> Attendance Log</h3>
@@ -157,6 +268,53 @@ const DashboardTab = memo(function DashboardTab() {
              )}
           </CardContent>
         </Card>
+        
+        <Dialog open={isCheckInModalOpen} onOpenChange={setIsCheckInModalOpen}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Check-in Confirmation</DialogTitle>
+                    <DialogDescription>
+                        Please take a selfie and confirm your location to check in.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                    {hasCameraPermission === false && (
+                        <Alert variant="destructive">
+                            <AlertTitle>Camera Access Required</AlertTitle>
+                            <AlertDescription>Please allow camera access to use this feature.</AlertDescription>
+                        </Alert>
+                    )}
+                     <div className="relative aspect-video w-full bg-muted rounded-md overflow-hidden flex items-center justify-center">
+                        {selfie ? (
+                           <Image src={selfie} alt="Your selfie" layout="fill" objectFit="cover" />
+                        ) : (
+                           <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline></video>
+                        )}
+                        <canvas ref={canvasRef} className="hidden"></canvas>
+                     </div>
+                     <div className="flex gap-2">
+                        <Button onClick={handleCaptureSelfie} disabled={!hasCameraPermission || !!selfie} className="w-full">
+                           <Camera className="mr-2 h-4 w-4" /> {selfie ? 'Retake Selfie' : 'Take Selfie'}
+                        </Button>
+                        {selfie && <Button onClick={() => setSelfie(null)} variant="outline">Clear</Button>}
+                     </div>
+                     <div className="p-3 bg-accent/50 rounded-md text-sm space-y-1">
+                        <h4 className="font-semibold flex items-center gap-1"><MapPin className="h-4 w-4" /> Location</h4>
+                        {locationError && <p className="text-destructive">{locationError}</p>}
+                        {location ? (
+                             <p>{`Lat: ${location.latitude.toFixed(5)}, Lon: ${location.longitude.toFixed(5)}`}</p>
+                        ) : (
+                             <p className="text-muted-foreground">Getting location...</p>
+                        )}
+                     </div>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsCheckInModalOpen(false)}>Cancel</Button>
+                    <Button onClick={handleConfirmCheckIn} disabled={!selfie || !location}>Confirm Check-in</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
       </div>
     </div>
   );

@@ -6,11 +6,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { Download, Calendar as CalendarIcon, Search } from 'lucide-react';
+import { Download, Calendar as CalendarIcon, Search, Camera, MapPin } from 'lucide-react';
 import { attendanceLogs, shiftSchedules } from '@/lib/data';
 import type { AttendanceLog, Shift } from '@/lib/types';
 import * as React from 'react';
-import { addMinutes, addHours, set } from 'date-fns';
+import { addMinutes, addHours, set, addDays } from 'date-fns';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import Image from 'next/image';
 
 const getStatus = (checkIn: Date, shift: Shift): 'On Time' | 'Late' | 'Absent' => {
     const schedule = shiftSchedules[shift];
@@ -65,7 +68,7 @@ export default function AdminAttendancePage() {
     <Card>
       <CardHeader>
         <CardTitle>Attendance Records</CardTitle>
-        <CardDescription>View and export employee attendance logs.</CardDescription>
+        <CardDescription>View and export employee attendance logs with selfie and location data.</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="flex flex-col sm:flex-row items-center gap-4 mb-4">
@@ -101,6 +104,8 @@ export default function AdminAttendancePage() {
               <TableHead>Shift</TableHead>
               <TableHead>Check-in</TableHead>
               <TableHead>Check-out</TableHead>
+              <TableHead>Selfie</TableHead>
+              <TableHead>Location</TableHead>
               <TableHead>Status</TableHead>
             </TableRow>
           </TableHeader>
@@ -112,6 +117,31 @@ export default function AdminAttendancePage() {
                 <TableCell>{log.shift}</TableCell>
                 <TableCell>{log.checkIn.toLocaleTimeString()}</TableCell>
                 <TableCell>{log.checkOut ? log.checkOut.toLocaleTimeString() : 'N/A'}</TableCell>
+                 <TableCell>
+                  {log.selfieUrl ? (
+                    <Dialog>
+                      <DialogTrigger asChild>
+                         <Avatar className="cursor-pointer">
+                            <AvatarImage src={log.selfieUrl} alt={`Selfie of ${log.userName}`} />
+                            <AvatarFallback><Camera /></AvatarFallback>
+                        </Avatar>
+                      </DialogTrigger>
+                      <DialogContent className="max-w-md">
+                        <DialogHeader>
+                          <DialogTitle>Selfie: {log.userName}</DialogTitle>
+                        </DialogHeader>
+                        <Image src={log.selfieUrl} alt={`Selfie of ${log.userName}`} width={400} height={400} className="rounded-md mx-auto" />
+                      </DialogContent>
+                    </Dialog>
+                  ) : 'N/A'}
+                </TableCell>
+                <TableCell>
+                  {log.location ? (
+                    <a href={`https://www.google.com/maps/search/?api=1&query=${log.location.latitude},${log.location.longitude}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-primary hover:underline">
+                      <MapPin className="h-4 w-4" /> View Map
+                    </a>
+                  ) : 'N/A'}
+                </TableCell>
                 <TableCell>
                   <Badge variant={log.status === 'On Time' ? 'secondary' : log.status === 'Late' ? 'destructive' : 'outline'}>
                     {log.status}

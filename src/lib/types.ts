@@ -46,4 +46,9 @@ export type AttendanceLog = {
   checkOut: Date | null;
   shift: Shift;
   status: 'On Time' | 'Late' | 'Absent';
+  selfieUrl: string;
+  location: {
+    latitude: number;
+    longitude: number;
+  };
 };
