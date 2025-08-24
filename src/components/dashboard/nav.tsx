@@ -4,14 +4,11 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Building,
-  Calendar,
-  CalendarClock,
   CheckCircle,
   LayoutDashboard,
-  Plane,
-  Replace,
   Users,
-  UserPlus
+  UserPlus,
+  CalendarClock
 } from 'lucide-react';
 import {
   Sidebar,
@@ -35,15 +32,19 @@ const adminNavItems = [
 
 const employeeNavItems = [
     { href: '/dashboard/employee', icon: LayoutDashboard, label: 'Dashboard' },
-    { href: '/dashboard/employee', icon: Calendar, label: 'My Schedule' },
-    { href: '/dashboard/employee', icon: Plane, label: 'Leave Request' },
-    { href: '/dashboard/employee', icon: Replace, label: 'Swap Request' },
 ];
 
 export function Nav() {
   const pathname = usePathname();
   const isAdmin = pathname.includes('/admin');
   const navItems = isAdmin ? adminNavItems : employeeNavItems;
+
+  const getIsActive = (href: string) => {
+    if (href === '/dashboard/employee') {
+      return pathname.startsWith('/dashboard/employee');
+    }
+    return pathname === href;
+  }
 
   return (
     <Sidebar>
@@ -60,7 +61,7 @@ export function Nav() {
               <Link href={item.href}>
                 <SidebarMenuButton
                   asChild
-                  isActive={pathname === item.href}
+                  isActive={getIsActive(item.href)}
                   className="w-full"
                 >
                   <span>

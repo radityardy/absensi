@@ -181,7 +181,7 @@ const ScheduleTab = memo(function ScheduleTab() {
   const myShiftData = scheduleData[myScheduleKey];
   const myShift = myShiftData?.shift;
   const myJobdesk = myShiftData?.jobdesk;
-  const shiftInfo = myShift ? shiftSchedules[myShift] : null;
+  const shiftInfo = myShift && myShift !== 'Unassigned' && myShift !== 'Off' && myShift !== 'Cuti' ? shiftSchedules[myShift] : null;
 
   const colleaguesOnDuty = colleagues.map(colleague => {
       const key = `${colleague.id}-${selectedDateString}`;
@@ -217,22 +217,6 @@ const ScheduleTab = memo(function ScheduleTab() {
                             table: "w-full border-collapse",
                             head_row: "flex justify-around",
                             row: "flex w-full mt-2 justify-around",
-                        }}
-                        components={{
-                            DayContent: ({ date }) => {
-                                const dateString = format(date, 'yyyy-MM-dd');
-                                const key = `${currentUser.id}-${dateString}`;
-                                const dayShift = scheduleStore.data[key]?.shift;
-                                let content = null;
-                                if (dayShift && dayShift !== 'Unassigned') {
-                                    content = dayShift;
-                                }
-
-                                if (content) {
-                                  return <div className="text-xs text-primary mt-1">{content}</div>;
-                                }
-                                return null;
-                            },
                         }}
                     />
                 </CardContent>
