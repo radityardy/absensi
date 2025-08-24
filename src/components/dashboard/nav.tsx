@@ -61,10 +61,10 @@ export function Nav() {
                   isActive={pathname === item.href || (item.href !== '/dashboard/admin' && item.href !== '/dashboard/employee' && pathname.startsWith(item.href))}
                   className="w-full"
                 >
-                  <>
+                  <span>
                     <item.icon className="h-5 w-5" />
                     <span>{item.label}</span>
-                  </>
+                  </span>
                 </SidebarMenuButton>
               </Link>
             </SidebarMenuItem>
