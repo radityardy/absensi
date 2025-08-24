@@ -30,19 +30,17 @@ const adminNavItems = [
   { href: '/dashboard/admin/approvals', icon: CheckCircle, label: 'Approvals' },
 ];
 
-const employeeNavItems = [
-    { href: '/dashboard/employee', icon: LayoutDashboard, label: 'Dashboard' },
-];
-
 export function Nav() {
   const pathname = usePathname();
   const isAdmin = pathname.includes('/admin');
-  const navItems = isAdmin ? adminNavItems : employeeNavItems;
+
+  if (!isAdmin) {
+    return null;
+  }
+
+  const navItems = adminNavItems;
 
   const getIsActive = (href: string) => {
-    if (href === '/dashboard/employee') {
-      return pathname.startsWith('/dashboard/employee');
-    }
     return pathname === href;
   }
 
