@@ -6,11 +6,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Clock, Fingerprint, LogIn, LogOut, History, Briefcase, Calendar } from 'lucide-react';
-import { currentUser, leaveRequests, swapRequests, attendanceLogs } from '@/lib/data';
+import { currentUser, leaveRequests, swapRequests, attendanceLogs, shiftSchedules } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import type { LeaveRequest, SwapRequest } from '@/lib/types';
-import { format } from 'date-fns';
+import type { LeaveRequest, SwapRequest, AttendanceLog } from '@/lib/types';
+import { format, set, addHours } from 'date-fns';
 
 
 export default function EmployeeDashboard() {
@@ -22,6 +22,11 @@ export default function EmployeeDashboard() {
 
   const [userLeaveRequests, setUserLeaveRequests] = useState<LeaveRequest[]>([]);
   const [userSwapRequests, setUserSwapRequests] = useState<SwapRequest[]>([]);
+
+  // Find today's shift for the current user
+  const todayLog = attendanceLogs.find(log => log.userId === currentUser.id && new Date(log.checkIn).toDateString() === new Date().toDateString());
+  const todayShift = todayLog ? todayLog.shift : null;
+  const shiftInfo = todayShift ? shiftSchedules[todayShift] : null;
 
   useEffect(() => {
     // Load initial data from localStorage or fallback to mock data
@@ -49,9 +54,14 @@ export default function EmployeeDashboard() {
       setCurrentTime(now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }));
       setCurrentDate(format(now, 'EEEE, MMMM d, yyyy'));
 
-      const shiftEndTime = new Date();
-      shiftEndTime.setHours(17, 0, 0, 0); // 5:00 PM
-      setIsShiftOver(now >= shiftEndTime);
+      if (shiftInfo) {
+          const shiftEndTime = set(now, { hours: shiftInfo.end.hour, minutes: shiftInfo.end.minute, seconds: 0, milliseconds: 0 });
+          const autoCheckoutTime = addHours(shiftEndTime, 1);
+          setIsShiftOver(now >= autoCheckoutTime);
+      } else {
+          // If no shift today, maybe they can't check in/out? For now, allow checkout anytime.
+          setIsShiftOver(true);
+      }
 
     }, 1000);
 
@@ -59,7 +69,7 @@ export default function EmployeeDashboard() {
       clearInterval(timer);
       window.removeEventListener('storage', handleStorageChange);
     }
-  }, []);
+  }, [shiftInfo]);
 
 
   const handleCheckInOut = () => {
@@ -98,15 +108,15 @@ export default function EmployeeDashboard() {
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <span tabIndex={0}>
-                         <Button size="lg" onClick={handleCheckInOut} disabled={isCheckedIn && !isShiftOver}>
+                         <Button size="lg" onClick={handleCheckInOut} disabled={isCheckedIn && !canCheckOut}>
                            {isCheckedIn ? <LogOut className="mr-2 h-5 w-5" /> : <LogIn className="mr-2 h-5 w-5" />}
                            {isCheckedIn ? 'Check Out' : 'Check In'}
                          </Button>
                       </span>
                     </TooltipTrigger>
-                    {isCheckedIn && !isShiftOver && (
+                    {isCheckedIn && !canCheckOut && (
                       <TooltipContent>
-                        <p>You can check out after your shift ends at 5:00 PM.</p>
+                        <p>You can check out 1 hour after your shift ends.</p>
                       </TooltipContent>
                     )}
                   </Tooltip>
@@ -130,8 +140,8 @@ export default function EmployeeDashboard() {
                                 <TableCell>{new Date(log.checkIn).toLocaleTimeString()}</TableCell>
                                 <TableCell>{log.checkOut ? new Date(log.checkOut).toLocaleTimeString() : 'N/A'}</TableCell>
                                 <TableCell>
-                                    <Badge variant={log.status === 'On Time' ? 'secondary' : log.status === 'Late' ? 'destructive' : 'outline'}>
-                                    {log.status}
+                                    <Badge variant={(log as AttendanceLog).status === 'On Time' ? 'secondary' : (log as AttendanceLog).status === 'Late' ? 'destructive' : 'outline'}>
+                                    {(log as AttendanceLog).status}
                                     </Badge>
                                 </TableCell>
                             </TableRow>
@@ -148,14 +158,18 @@ export default function EmployeeDashboard() {
             <CardTitle className="flex items-center gap-2"><Clock /> Today's Schedule</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div>
-              <div className="text-2xl font-bold">Morning Shift</div>
-              <div className="text-muted-foreground">09:00 AM - 05:00 PM</div>
-              <div className="flex items-center gap-2 text-muted-foreground mt-2">
-                <Briefcase className="h-4 w-4" />
-                <span className="text-sm">Jobdesk: Handle WA/Email</span>
+            {shiftInfo ? (
+              <div>
+                <div className="text-2xl font-bold">{todayShift}</div>
+                <div className="text-muted-foreground">{`${String(shiftInfo.start.hour).padStart(2, '0')}:${String(shiftInfo.start.minute).padStart(2, '0')} - ${String(shiftInfo.end.hour).padStart(2, '0')}:${String(shiftInfo.end.minute).padStart(2, '0')}`}</div>
+                <div className="flex items-center gap-2 text-muted-foreground mt-2">
+                  <Briefcase className="h-4 w-4" />
+                  <span className="text-sm">Jobdesk: Handle WA/Email</span>
+                </div>
               </div>
-            </div>
+            ) : (
+                 <div className="text-muted-foreground">No shift scheduled for today.</div>
+            )}
              {currentTime && (
                 <div className="p-3 bg-accent/50 rounded-lg text-center">
                     <div className="font-mono text-2xl font-bold text-primary">{currentTime}</div>

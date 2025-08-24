@@ -1,3 +1,4 @@
+'use client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -8,26 +9,58 @@ import { Calendar } from '@/components/ui/calendar';
 import { Download, Calendar as CalendarIcon, Search } from 'lucide-react';
 import { attendanceLogs, shiftSchedules } from '@/lib/data';
 import type { AttendanceLog, Shift } from '@/lib/types';
+import * as React from 'react';
+import { addMinutes, addHours, set } from 'date-fns';
 
 const getStatus = (checkIn: Date, shift: Shift): 'On Time' | 'Late' | 'Absent' => {
     const schedule = shiftSchedules[shift];
     if (!schedule) {
-        return 'Absent'; // Or handle as per logic for Off/Unassigned shifts
+        return 'Absent'; 
     }
 
     const checkInTime = new Date(checkIn);
-    const shiftStartTime = new Date(checkIn);
-    shiftStartTime.setHours(schedule.start.hour, schedule.start.minute, 0, 0);
+    const shiftStartTime = set(checkIn, { hours: schedule.start.hour, minutes: schedule.start.minute, seconds: 0, milliseconds: 0 });
+    
+    const gracePeriodEndTime = addMinutes(shiftStartTime, 30);
 
-    return checkInTime <= shiftStartTime ? 'On Time' : 'Late';
+    return checkInTime <= gracePeriodEndTime ? 'On Time' : 'Late';
 };
 
-const processedAttendanceLogs: AttendanceLog[] = attendanceLogs.map(log => ({
-    ...log,
-    status: getStatus(log.checkIn, log.shift)
-}));
+const getEffectiveCheckOut = (log: Omit<AttendanceLog, 'status'>): Date | null => {
+    if (log.checkOut) {
+        return log.checkOut;
+    }
+    const schedule = shiftSchedules[log.shift];
+    if (!schedule) {
+        return null;
+    }
+
+    let shiftEndTime = set(log.checkIn, { hours: schedule.end.hour, minutes: schedule.end.minute, seconds: 0, milliseconds: 0 });
+    
+    // Handle overnight shifts like 'Malam'
+    if (schedule.end.hour < schedule.start.hour) {
+        shiftEndTime = addDays(shiftEndTime, 1);
+    }
+    
+    return addHours(shiftEndTime, 1);
+}
 
 export default function AdminAttendancePage() {
+    const [processedAttendanceLogs, setProcessedAttendanceLogs] = React.useState<AttendanceLog[]>([]);
+
+    React.useEffect(() => {
+        const logs = attendanceLogs.map(log => {
+            const effectiveCheckOut = getEffectiveCheckOut(log);
+            return {
+                ...log,
+                checkOut: effectiveCheckOut, // Use effective check-out time
+                status: getStatus(log.checkIn, log.shift)
+            };
+        });
+        setProcessedAttendanceLogs(logs);
+    }, []);
+
+
   return (
     <Card>
       <CardHeader>
