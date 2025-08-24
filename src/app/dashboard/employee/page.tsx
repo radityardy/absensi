@@ -47,47 +47,45 @@ export default function EmployeeDashboard() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Fingerprint /> Attendance</CardTitle>
+             <CardDescription>Your current status and recent check-in/out history.</CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="text-lg">
-              You are currently <span className="font-bold text-primary">{isCheckedIn ? 'Checked In' : 'Checked Out'}</span>.
+          <CardContent className="space-y-6">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 bg-accent/50 rounded-lg">
+                <div className="text-lg">
+                You are currently <span className="font-bold text-primary">{isCheckedIn ? 'Checked In' : 'Checked Out'}</span>.
+                </div>
+                <Button size="lg" onClick={handleCheckInOut}>
+                {isCheckedIn ? <LogOut className="mr-2 h-5 w-5" /> : <LogIn className="mr-2 h-5 w-5" />}
+                {isCheckedIn ? 'Check Out' : 'Check In'}
+                </Button>
             </div>
-            <Button size="lg" onClick={handleCheckInOut}>
-              {isCheckedIn ? <LogOut className="mr-2 h-5 w-5" /> : <LogIn className="mr-2 h-5 w-5" />}
-              {isCheckedIn ? 'Check Out' : 'Check In'}
-            </Button>
-          </CardContent>
-        </Card>
-         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><History /> Attendance History</CardTitle>
-            <CardDescription>Your recent check-in and check-out records.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Check-in</TableHead>
-                        <TableHead>Check-out</TableHead>
-                        <TableHead>Status</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {userAttendanceLogs.map(log => (
-                         <TableRow key={log.id}>
-                            <TableCell>{log.checkIn.toLocaleDateString()}</TableCell>
-                            <TableCell>{log.checkIn.toLocaleTimeString()}</TableCell>
-                            <TableCell>{log.checkOut ? log.checkOut.toLocaleTimeString() : 'N/A'}</TableCell>
-                            <TableCell>
-                                <Badge variant={log.status === 'On Time' ? 'secondary' : log.status === 'Late' ? 'destructive' : 'outline'}>
-                                {log.status}
-                                </Badge>
-                            </TableCell>
+             <div className="space-y-2">
+                <h3 className="font-semibold flex items-center gap-2 text-sm"><History className="h-4 w-4" /> Attendance Log</h3>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Date</TableHead>
+                            <TableHead>Check-in</TableHead>
+                            <TableHead>Check-out</TableHead>
+                            <TableHead>Status</TableHead>
                         </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
+                    </TableHeader>
+                    <TableBody>
+                        {userAttendanceLogs.map(log => (
+                            <TableRow key={log.id}>
+                                <TableCell>{log.checkIn.toLocaleDateString()}</TableCell>
+                                <TableCell>{log.checkIn.toLocaleTimeString()}</TableCell>
+                                <TableCell>{log.checkOut ? log.checkOut.toLocaleTimeString() : 'N/A'}</TableCell>
+                                <TableCell>
+                                    <Badge variant={log.status === 'On Time' ? 'secondary' : log.status === 'Late' ? 'destructive' : 'outline'}>
+                                    {log.status}
+                                    </Badge>
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </div>
           </CardContent>
         </Card>
       </div>
