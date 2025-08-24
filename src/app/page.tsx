@@ -2,8 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { Building, LogIn } from 'lucide-react';
+import { Building, LogIn, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -16,31 +15,37 @@ export default function LoginPage() {
   const { toast } = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
   const handleLogin = () => {
-    const user = users.find((u) => u.email === email);
+    setIsLoading(true);
+    // Simulate network delay
+    setTimeout(() => {
+      const user = users.find((u) => u.email === email);
+      
+      // In a real app, password would be hashed. For this demo, we'll use a static password.
+      if (user && password === 'password') {
+        sessionStorage.setItem('currentUser', JSON.stringify(user));
 
-    if (user) {
-      // In a real app, you'd also check the password.
-      // Store user in session storage
-      sessionStorage.setItem('currentUser', JSON.stringify(user));
-
-      if (user.role === 'admin') {
-        router.push('/dashboard/admin');
+        if (user.role === 'admin') {
+          router.push('/dashboard/admin');
+        } else {
+          router.push('/dashboard/employee');
+        }
+        toast({
+          title: 'Login Successful',
+          description: `Welcome back, ${user.name}!`,
+        });
       } else {
-        router.push('/dashboard/employee');
+        toast({
+          variant: 'destructive',
+          title: 'Login Failed',
+          description: 'Invalid email or password. Please try again.',
+        });
+        setIsLoading(false);
       }
-      toast({
-        title: 'Login Successful',
-        description: `Welcome back, ${user.name}!`,
-      });
-    } else {
-      toast({
-        variant: 'destructive',
-        title: 'Login Failed',
-        description: 'Invalid email or password. Please try again.',
-      });
-    }
+      // No need to setIsLoading(false) on success because the page will navigate away.
+    }, 500); // 0.5 second delay
   };
 
   return (
@@ -60,10 +65,11 @@ export default function LoginPage() {
               <Input
                 id="email"
                 type="email"
-                placeholder="m@example.com"
+                placeholder="admin@example.com"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                disabled={isLoading}
               />
             </div>
             <div className="space-y-2">
@@ -74,16 +80,23 @@ export default function LoginPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
+                onKeyDown={(e) => !isLoading && e.key === 'Enter' && handleLogin()}
+                disabled={isLoading}
+                placeholder="Hint: password"
               />
             </div>
             <div className="flex flex-col space-y-2 pt-2">
-              <Button onClick={handleLogin}>
-                <LogIn className="mr-2 h-4 w-4" /> Login
+              <Button onClick={handleLogin} disabled={isLoading}>
+                {isLoading ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <LogIn className="mr-2 h-4 w-4" />
+                )}
+                {isLoading ? 'Logging in...' : 'Login'}
               </Button>
             </div>
-            <div className="mt-4 text-center text-sm">
-              Hint: use 'admin@example.com' or one of the employee emails like 'alice@example.com'.
+            <div className="mt-4 text-center text-sm text-muted-foreground">
+              Hint: use 'admin@example.com' or 'alice@example.com' with password: 'password'.
             </div>
           </div>
         </CardContent>
