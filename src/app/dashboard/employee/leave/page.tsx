@@ -80,7 +80,7 @@ export default function EmployeeLeavePage() {
               {userLeaveRequests.map(request => (
                 <TableRow key={request.id}>
                   <TableCell>{request.startDate.toLocaleDateString()}</TableCell>
-                  <TableCell>{request.endDate.toLocaleDate-String()}</TableCell>
+                  <TableCell>{request.endDate.toLocaleDateString()}</TableCell>
                   <TableCell>
                     <Badge variant={request.status === 'Approved' ? 'secondary' : request.status === 'Pending' ? 'outline' : 'destructive'}>
                       {request.status}
