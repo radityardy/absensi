@@ -6,7 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Clock, Fingerprint, LogIn, LogOut, History, Briefcase, Calendar as CalendarIcon, Send, Replace, Camera, MapPin } from 'lucide-react';
-import { currentUser, users as allUsers, leaveRequests as initialLeaveRequests, swapRequests as initialSwapRequests, attendanceLogs as initialAttendanceLogs, shiftSchedules } from '@/lib/data';
+import { users as allUsers, leaveRequests as initialLeaveRequests, swapRequests as initialSwapRequests, attendanceLogs as initialAttendanceLogs, shiftSchedules } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import type { LeaveRequest, SwapRequest, AttendanceLog, User, Jobdesk } from '@/lib/types';
@@ -21,9 +21,9 @@ import { DateRange } from 'react-day-picker';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import Image from 'next/image';
 
-// Memoized Dashboard Component
-const DashboardTab = memo(function DashboardTab() {
+const DashboardTab = memo(function DashboardTab({ currentUser }: { currentUser: User }) {
   const [isCheckedIn, setIsCheckedIn] = useState(true);
   const [currentTime, setCurrentTime] = useState('');
   const [currentDate, setCurrentDate] = useState('');
@@ -37,7 +37,6 @@ const DashboardTab = memo(function DashboardTab() {
   const [selfie, setSelfie] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-
 
   const todayLog = initialAttendanceLogs.find(log => log.userId === currentUser.id && new Date(log.checkIn).toDateString() === new Date().toDateString());
   const todayShift = todayLog ? todayLog.shift : null;
@@ -320,8 +319,7 @@ const DashboardTab = memo(function DashboardTab() {
   );
 });
 
-// Memoized Schedule Component
-const ScheduleTab = memo(function ScheduleTab() {
+const ScheduleTab = memo(function ScheduleTab({ currentUser }: { currentUser: User }) {
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [scheduleData, setScheduleData] = useState(scheduleStore.data);
 
@@ -440,8 +438,7 @@ const ScheduleTab = memo(function ScheduleTab() {
   );
 });
 
-// Memoized Leave Component
-const LeaveTab = memo(function LeaveTab() {
+const LeaveTab = memo(function LeaveTab({ currentUser }: { currentUser: User }) {
   const [history, setHistory] = useState<LeaveRequest[]>([]);
   const [date, setDate] = useState<DateRange | undefined>();
   const [reason, setReason] = useState('');
@@ -450,7 +447,7 @@ const LeaveTab = memo(function LeaveTab() {
   useEffect(() => {
     const storedData = localStorage.getItem('leaveRequests');
     setHistory(storedData ? JSON.parse(storedData) : initialLeaveRequests.filter(r => r.userId === currentUser.id));
-  }, []);
+  }, [currentUser.id]);
 
   const handleSubmit = () => {
     if (!date?.from || !date?.to || !reason) {
@@ -559,8 +556,7 @@ const LeaveTab = memo(function LeaveTab() {
   );
 });
 
-// Memoized Swap Component
-const SwapTab = memo(function SwapTab() {
+const SwapTab = memo(function SwapTab({ currentUser }: { currentUser: User }) {
   const [yourShiftDate, setYourShiftDate] = useState<Date | undefined>();
   const [theirShiftDate, setTheirShiftDate] = useState<Date | undefined>();
   const [colleagueId, setColleagueId] = useState<string | undefined>();
@@ -573,7 +569,7 @@ const SwapTab = memo(function SwapTab() {
   useEffect(() => {
     const storedData = localStorage.getItem('swapRequests');
     setHistory(storedData ? JSON.parse(storedData) : initialSwapRequests.filter(r => r.requestingUserId === currentUser.id || r.requestedUserId === currentUser.id));
-  }, []);
+  }, [currentUser.id]);
 
   const handleSendRequest = () => {
     const selectedColleague = colleagues.find(c => c.id === colleagueId);
@@ -689,6 +685,21 @@ const SwapTab = memo(function SwapTab() {
 });
 
 export default function EmployeeDashboard() {
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+        const storedUser = sessionStorage.getItem('currentUser');
+        if (storedUser) {
+            setCurrentUser(JSON.parse(storedUser));
+        }
+    }
+  }, []);
+
+  if (!currentUser) {
+    return <div>Loading...</div>; // Or a proper loading component
+  }
+
   return (
     <Tabs defaultValue="dashboard" className="w-full">
       <TabsList className="grid w-full grid-cols-4">
@@ -698,16 +709,16 @@ export default function EmployeeDashboard() {
         <TabsTrigger value="swap">Swap Request</TabsTrigger>
       </TabsList>
       <TabsContent value="dashboard">
-        <DashboardTab />
+        <DashboardTab currentUser={currentUser} />
       </TabsContent>
       <TabsContent value="schedule">
-        <ScheduleTab />
+        <ScheduleTab currentUser={currentUser} />
       </TabsContent>
       <TabsContent value="leave">
-        <LeaveTab />
+        <LeaveTab currentUser={currentUser} />
       </TabsContent>
       <TabsContent value="swap">
-        <SwapTab />
+        <SwapTab currentUser={currentUser} />
       </TabsContent>
     </Tabs>
   );

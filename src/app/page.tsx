@@ -22,6 +22,9 @@ export default function LoginPage() {
 
     if (user) {
       // In a real app, you'd also check the password.
+      // Store user in session storage
+      sessionStorage.setItem('currentUser', JSON.stringify(user));
+
       if (user.role === 'admin') {
         router.push('/dashboard/admin');
       } else {
