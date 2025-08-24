@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { MoreHorizontal, UserPlus } from 'lucide-react';
-import { users } from '@/lib/data';
+import { users as initialUsers } from '@/lib/data';
 import type { User } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -39,10 +39,10 @@ import { Label } from "@/components/ui/label"
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-const initialUsers = users.filter(u => u.role !== 'admin');
+const employeeInitialUsers = initialUsers.filter(u => u.role !== 'admin');
 
 export default function AdminEmployeesPage() {
-    const [employeeUsers, setEmployeeUsers] = React.useState<User[]>(initialUsers);
+    const [employeeUsers, setEmployeeUsers] = React.useState<User[]>(employeeInitialUsers);
     const [isDialogOpen, setIsDialogOpen] = React.useState(false);
     const [isDeleteAlertOpen, setIsDeleteAlertOpen] = React.useState(false);
     const [userToDelete, setUserToDelete] = React.useState<User | null>(null);

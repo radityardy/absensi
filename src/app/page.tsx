@@ -23,7 +23,7 @@ export default function LoginPage() {
     setTimeout(() => {
       const user = users.find((u) => u.email === email);
       
-      // In a real app, password would be hashed. For this demo, we'll use a static password.
+      // In a real app, password would be hashed and checked.
       if (user && password === 'password') {
         sessionStorage.setItem('currentUser', JSON.stringify(user));
 
@@ -44,8 +44,7 @@ export default function LoginPage() {
         });
         setIsLoading(false);
       }
-      // No need to setIsLoading(false) on success because the page will navigate away.
-    }, 500); // 0.5 second delay
+    }, 500);
   };
 
   return (
@@ -86,7 +85,7 @@ export default function LoginPage() {
               />
             </div>
             <div className="flex flex-col space-y-2 pt-2">
-              <Button onClick={handleLogin} disabled={isLoading}>
+              <Button onClick={handleLogin} disabled={isLoading || !email || !password}>
                 {isLoading ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (

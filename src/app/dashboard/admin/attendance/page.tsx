@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { Download, Calendar as CalendarIcon, Search, Camera, MapPin } from 'lucide-react';
-import { attendanceLogs, shiftSchedules } from '@/lib/data';
+import { attendanceLogs as initialAttendanceLogs, shiftSchedules } from '@/lib/data';
 import type { AttendanceLog, Shift } from '@/lib/types';
 import * as React from 'react';
 import { addMinutes, addHours, set, addDays } from 'date-fns';
@@ -52,7 +52,7 @@ export default function AdminAttendancePage() {
     const [processedAttendanceLogs, setProcessedAttendanceLogs] = React.useState<AttendanceLog[]>([]);
 
     React.useEffect(() => {
-        const logs = attendanceLogs.map(log => {
+        const logs = initialAttendanceLogs.map(log => {
             const effectiveCheckOut = getEffectiveCheckOut(log);
             return {
                 ...log,

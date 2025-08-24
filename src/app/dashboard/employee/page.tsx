@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Clock, Fingerprint, LogIn, LogOut, History, Briefcase, Calendar as CalendarIcon, Send, Replace, Camera, MapPin } from 'lucide-react';
+import { Clock, Fingerprint, LogIn, LogOut, History, Briefcase, Calendar as CalendarIcon, Send, Replace, Camera, MapPin, Loader2 } from 'lucide-react';
 import { users as allUsers, leaveRequests as initialLeaveRequests, swapRequests as initialSwapRequests, attendanceLogs as initialAttendanceLogs, shiftSchedules } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -445,8 +445,8 @@ const LeaveTab = memo(function LeaveTab({ currentUser }: { currentUser: User }) 
   const { toast } = useToast();
 
   useEffect(() => {
-    const storedData = localStorage.getItem('leaveRequests');
-    setHistory(storedData ? JSON.parse(storedData) : initialLeaveRequests.filter(r => r.userId === currentUser.id));
+    // In a real app, fetch from API. For now, filter initial data.
+    setHistory(initialLeaveRequests.filter(r => r.userId === currentUser.id));
   }, [currentUser.id]);
 
   const handleSubmit = () => {
@@ -469,11 +469,10 @@ const LeaveTab = memo(function LeaveTab({ currentUser }: { currentUser: User }) 
       status: 'Pending',
     };
     
+    // In a real app, this would be a POST request to an API
     const updatedHistory = [newRequest, ...history];
     setHistory(updatedHistory);
-    localStorage.setItem('leaveRequests', JSON.stringify(updatedHistory));
-    window.dispatchEvent(new Event('storage'));
-
+    
     setDate(undefined);
     setReason('');
 
@@ -567,8 +566,8 @@ const SwapTab = memo(function SwapTab({ currentUser }: { currentUser: User }) {
   const colleagues = allUsers.filter(u => u.role === 'employee' && u.id !== currentUser.id);
 
   useEffect(() => {
-    const storedData = localStorage.getItem('swapRequests');
-    setHistory(storedData ? JSON.parse(storedData) : initialSwapRequests.filter(r => r.requestingUserId === currentUser.id || r.requestedUserId === currentUser.id));
+    // In a real app, fetch from API. For now, filter initial data.
+    setHistory(initialSwapRequests.filter(r => r.requestingUserId === currentUser.id || r.requestedUserId === currentUser.id));
   }, [currentUser.id]);
 
   const handleSendRequest = () => {
@@ -589,10 +588,9 @@ const SwapTab = memo(function SwapTab({ currentUser }: { currentUser: User }) {
       status: 'Pending',
     };
     
+    // In a real app, this would be a POST request to an API
     const updatedHistory = [newRequest, ...history];
     setHistory(updatedHistory);
-    localStorage.setItem('swapRequests', JSON.stringify(updatedHistory));
-    window.dispatchEvent(new Event('storage'));
 
     setYourShiftDate(undefined);
     setTheirShiftDate(undefined);
@@ -686,17 +684,33 @@ const SwapTab = memo(function SwapTab({ currentUser }: { currentUser: User }) {
 
 export default function EmployeeDashboard() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // This effect runs only on the client side
     const storedUser = sessionStorage.getItem('currentUser');
     if (storedUser) {
         setCurrentUser(JSON.parse(storedUser));
     }
+    setIsLoading(false);
   }, []);
 
+  if (isLoading) {
+    return (
+        <div className="flex items-center justify-center h-screen">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+    );
+  }
+
   if (!currentUser) {
-    return <div>Loading...</div>; // Or a proper loading component
+    return (
+        <div className="flex items-center justify-center h-screen">
+            <div>
+                <p>Could not load user data. Please try logging in again.</p>
+                <Button onClick={() => window.location.href = '/'}>Go to Login</Button>
+            </div>
+        </div>
+    );
   }
 
   return (

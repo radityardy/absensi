@@ -1,0 +1,5 @@
+[
+  { "id": "l1", "userId": "2", "userName": "Alice Johnson", "startDate": "2024-07-25T00:00:00.000Z", "endDate": "2024-07-26T00:00:00.000Z", "reason": "Family event", "status": "Approved" },
+  { "id": "l2", "userId": "3", "userName": "Bob Williams", "startDate": "2024-08-01T00:00:00.000Z", "endDate": "2024-08-05T00:00:00.000Z", "reason": "Vacation", "status": "Pending" },
+  { "id": "l3", "userId": "4", "userName": "Charlie Brown", "startDate": "2024-08-10T00:00:00.000Z", "endDate": "2024-08-10T00:00:00.000Z", "reason": "Medical appointment", "status": "Pending" }
+]

@@ -1,0 +1,7 @@
+[
+  { "id": "a1", "userId": "2", "userName": "Alice Johnson", "checkIn": "2024-08-23T07:05:00.000Z", "checkOut": "2024-08-23T16:05:00.000Z", "shift": "Pagi 1", "selfieUrl": "https://placehold.co/400x400.png", "location": { "latitude": 34.0522, "longitude": -118.2437 } },
+  { "id": "a2", "userId": "3", "userName": "Bob Williams", "checkIn": "2024-08-23T07:15:00.000Z", "checkOut": "2024-08-23T16:30:00.000Z", "shift": "Pagi 2", "selfieUrl": "https://placehold.co/400x400.png", "location": { "latitude": 40.7128, "longitude": -74.0060 } },
+  { "id": "a3", "userId": "4", "userName": "Charlie Brown", "checkIn": "2024-08-23T08:45:00.000Z", "checkOut": null, "shift": "Middle", "selfieUrl": "https://placehold.co/400x400.png", "location": { "latitude": 41.8781, "longitude": -87.6298 } },
+  { "id": "a4", "userId": "5", "userName": "Diana Prince", "checkIn": "2024-08-22T13:00:00.000Z", "checkOut": "2024-08-22T22:00:00.000Z", "shift": "Siang", "selfieUrl": "https://placehold.co/400x400.png", "location": { "latitude": 34.0522, "longitude": -118.2437 } },
+  { "id": "a5", "userId": "6", "userName": "Ethan Hunt", "checkIn": "2024-08-22T22:10:00.000Z", "checkOut": "2024-08-23T07:00:00.000Z", "shift": "Malam", "selfieUrl": "https://placehold.co/400x400.png", "location": { "latitude": 48.8566, "longitude": 2.3522 } }
+]

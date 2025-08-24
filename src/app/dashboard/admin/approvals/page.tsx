@@ -5,13 +5,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Bot, Check, Info, X } from 'lucide-react';
-import { leaveRequests as initialLeaveRequests, swapRequests as initialSwapRequests } from '@/lib/data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { scheduleStore } from '@/lib/store';
 import { format, eachDayOfInterval } from 'date-fns';
 import type { LeaveRequest, SwapRequest } from '@/lib/types';
+import { leaveRequests as initialLeaveRequests, swapRequests as initialSwapRequests } from '@/lib/data';
+
 
 export default function AdminApprovalsPage() {
   const { toast } = useToast();

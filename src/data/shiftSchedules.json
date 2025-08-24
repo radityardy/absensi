@@ -1,0 +1,10 @@
+{
+  "Pagi 1": { "start": { "hour": 7, "minute": 0 }, "end": { "hour": 16, "minute": 0 } },
+  "Pagi 2": { "start": { "hour": 7, "minute": 0 }, "end": { "hour": 16, "minute": 0 } },
+  "Middle": { "start": { "hour": 8, "minute": 30 }, "end": { "hour": 17, "minute": 30 } },
+  "Siang": { "start": { "hour": 13, "minute": 0 }, "end": { "hour": 22, "minute": 0 } },
+  "Malam": { "start": { "hour": 22, "minute": 0 }, "end": { "hour": 7, "minute": 0 } },
+  "Off": null,
+  "Unassigned": null,
+  "Cuti": null
+}
