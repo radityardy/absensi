@@ -1,17 +1,26 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Clock, Fingerprint, LogIn, LogOut } from 'lucide-react';
-import { currentUser, leaveRequests, swapRequests } from '@/lib/data';
+import { Clock, Fingerprint, LogIn, LogOut, History } from 'lucide-react';
+import { currentUser, leaveRequests, swapRequests, attendanceLogs } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 
 export default function EmployeeDashboard() {
   const [isCheckedIn, setIsCheckedIn] = useState(true);
+  const [currentTime, setCurrentTime] = useState('');
   const { toast } = useToast();
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentTime(new Date().toLocaleTimeString());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
 
   const handleCheckInOut = () => {
     const newStatus = !isCheckedIn;
@@ -24,6 +33,7 @@ export default function EmployeeDashboard() {
   
   const userLeaveRequests = leaveRequests.filter(r => r.userId === currentUser.id);
   const userSwapRequests = swapRequests.filter(r => r.requestingUserId === currentUser.id);
+  const userAttendanceLogs = attendanceLogs.filter(log => log.userId === currentUser.id);
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
@@ -48,6 +58,38 @@ export default function EmployeeDashboard() {
             </Button>
           </CardContent>
         </Card>
+         <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><History /> Attendance History</CardTitle>
+            <CardDescription>Your recent check-in and check-out records.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Check-in</TableHead>
+                        <TableHead>Check-out</TableHead>
+                        <TableHead>Status</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {userAttendanceLogs.map(log => (
+                         <TableRow key={log.id}>
+                            <TableCell>{log.checkIn.toLocaleDateString()}</TableCell>
+                            <TableCell>{log.checkIn.toLocaleTimeString()}</TableCell>
+                            <TableCell>{log.checkOut ? log.checkOut.toLocaleTimeString() : 'N/A'}</TableCell>
+                            <TableCell>
+                                <Badge variant={log.status === 'On Time' ? 'secondary' : log.status === 'Late' ? 'destructive' : 'outline'}>
+                                {log.status}
+                                </Badge>
+                            </TableCell>
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       </div>
       <div className="space-y-6">
         <Card>
@@ -57,6 +99,7 @@ export default function EmployeeDashboard() {
           <CardContent>
             <div className="text-2xl font-bold">Morning Shift</div>
             <div className="text-muted-foreground">09:00 AM - 05:00 PM</div>
+            {currentTime && <div className="text-lg font-mono mt-2 text-primary">{currentTime}</div>}
           </CardContent>
         </Card>
         <Card>
