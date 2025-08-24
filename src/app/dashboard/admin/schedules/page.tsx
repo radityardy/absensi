@@ -2,18 +2,19 @@
 'use client';
 
 import * as React from 'react';
-import { addDays, format, startOfWeek, subDays } from 'date-fns';
+import { addDays, format, startOfWeek, subDays, isSameDay } from 'date-fns';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { users } from '@/lib/data';
+import { useToast } from '@/hooks/use-toast';
 
-type Shift = 'Pagi 1' | 'Pagi 2' | 'Middle' | 'Siang' | 'Malam' | 'Off';
+type Shift = 'Pagi 1' | 'Pagi 2' | 'Middle' | 'Siang' | 'Malam' | 'Off' | 'Unassigned';
 type Jobdesk = 'WA' | 'Email';
 
-const shifts: Shift[] = ['Pagi 1', 'Pagi 2', 'Middle', 'Siang', 'Malam', 'Off'];
+const allShifts: Shift[] = ['Unassigned', 'Pagi 1', 'Pagi 2', 'Middle', 'Siang', 'Malam', 'Off'];
 const jobdesks: Jobdesk[] = ['WA', 'Email'];
 const employeeUsers = users.filter(u => u.role === 'employee');
 
@@ -22,7 +23,7 @@ const getWeekDays = (startDate: Date) => {
 };
 
 interface ScheduleData {
-    [key: string]: {
+    [key: string]: { // key is `${userId}-${date}`
         shift: Shift;
         jobdesk?: Jobdesk;
     };
@@ -31,6 +32,7 @@ interface ScheduleData {
 export default function AdminSchedulesPage() {
   const [weekStartDate, setWeekStartDate] = React.useState(startOfWeek(new Date(), { weekStartsOn: 1 }));
   const [scheduleData, setScheduleData] = React.useState<ScheduleData>({});
+  const { toast } = useToast();
   
   const weekDates = getWeekDays(weekStartDate);
 
@@ -41,19 +43,57 @@ export default function AdminSchedulesPage() {
   const handleNextWeek = () => {
     setWeekStartDate(addDays(weekStartDate, 7));
   };
-  
-  const handleShiftChange = (userId: string, date: Date, shift: Shift) => {
+
+  const getAssignedShiftsForDay = (date: Date) => {
+      const assignedShifts: { shift: Shift, jobdesk?: Jobdesk }[] = [];
+      employeeUsers.forEach(user => {
+          const key = `${user.id}-${format(date, 'yyyy-MM-dd')}`;
+          if (scheduleData[key] && scheduleData[key].shift !== 'Unassigned' && scheduleData[key].shift !== 'Off') {
+              assignedShifts.push(scheduleData[key]);
+          }
+      });
+      return assignedShifts;
+  };
+
+  const handleShiftChange = (userId: string, date: Date, newShift: Shift) => {
       const key = `${userId}-${format(date, 'yyyy-MM-dd')}`;
-      const needsJobdesk = ['Pagi 1', 'Pagi 2', 'Middle'].includes(shift);
+      const needsJobdesk = ['Pagi 1', 'Pagi 2', 'Middle'].includes(newShift);
+      const assignedShiftsOnDay = getAssignedShiftsForDay(date);
+
+      // Check if the shift is already taken by another user on the same day
+      if (newShift !== 'Unassigned' && newShift !== 'Off' && assignedShiftsOnDay.some(s => s.shift === newShift)) {
+          toast({
+              variant: 'destructive',
+              title: 'Shift Already Taken',
+              description: `The "${newShift}" shift is already assigned to another employee on this day.`,
+          });
+          return; // Prevent state update
+      }
+
+      let newJobdesk: Jobdesk | undefined = undefined;
+
+      if (needsJobdesk) {
+          const assignedJobdesks = assignedShiftsOnDay
+              .filter(s => ['Pagi 1', 'Pagi 2', 'Middle'].includes(s.shift) && s.jobdesk)
+              .map(s => s.jobdesk);
+          
+          if (assignedJobdesks.includes('WA') && assignedJobdesks.includes('Email')) {
+              // Both jobdesks are taken, this case might be rare with shift validation
+              newJobdesk = 'WA'; 
+          } else if (assignedJobdesks.includes('WA')) {
+              newJobdesk = 'Email';
+          } else if (assignedJobdesks.includes('Email')) {
+              newJobdesk = 'WA';
+          } else {
+              newJobdesk = 'WA'; // Default to WA if none are assigned
+          }
+      }
       
       setScheduleData(prev => ({
           ...prev,
           [key]: {
-              ...prev[key],
-              shift: shift,
-              // Reset jobdesk if the new shift doesn't require one
-              // or set a default if it does and wasn't set
-              jobdesk: needsJobdesk ? (prev[key]?.jobdesk || 'WA') : undefined
+              shift: newShift,
+              jobdesk: newJobdesk
           }
       }));
   }
@@ -67,11 +107,6 @@ export default function AdminSchedulesPage() {
               jobdesk: jobdesk
           }
       }));
-  }
-
-  const getInitialShift = (date: Date): Shift => {
-      const dayOfWeek = date.getDay();
-      return (dayOfWeek === 0 || dayOfWeek === 6) ? 'Off' : 'Pagi 1';
   }
 
   return (
@@ -112,9 +147,15 @@ export default function AdminSchedulesPage() {
                   </TableCell>
                   {weekDates.map(date => {
                     const key = `${user.id}-${format(date, 'yyyy-MM-dd')}`;
-                    const currentShift = scheduleData[key]?.shift || getInitialShift(date);
-                    const currentJobdesk = scheduleData[key]?.jobdesk;
+                    const currentShiftData = scheduleData[key];
+                    const currentShift = currentShiftData?.shift || 'Unassigned';
+                    const currentJobdesk = currentShiftData?.jobdesk;
                     const showJobdeskSelect = ['Pagi 1', 'Pagi 2', 'Middle'].includes(currentShift);
+
+                    const assignedShiftsForDay = getAssignedShiftsForDay(date);
+                    const assignedJobdesksForDay = assignedShiftsForDay
+                        .filter(s => s.jobdesk && ['Pagi 1', 'Pagi 2', 'Middle'].includes(s.shift))
+                        .map(s => s.jobdesk);
 
                     return (
                       <TableCell key={`${user.id}-${date.toISOString()}`} className="text-center">
@@ -127,9 +168,15 @@ export default function AdminSchedulesPage() {
                                 <SelectValue placeholder="Select shift" />
                               </SelectTrigger>
                               <SelectContent>
-                                {shifts.map(shift => (
-                                  <SelectItem key={shift} value={shift}>{shift}</SelectItem>
-                                ))}
+                                {allShifts.map(shift => {
+                                    const isTaken = shift !== 'Unassigned' && shift !== 'Off' && assignedShiftsForDay.some(s => s.shift === shift);
+                                    const isCurrentUserShift = currentShift === shift;
+                                    return (
+                                      <SelectItem key={shift} value={shift} disabled={isTaken && !isCurrentUserShift}>
+                                          {shift}
+                                      </SelectItem>
+                                    );
+                                })}
                               </SelectContent>
                             </Select>
 
@@ -142,9 +189,15 @@ export default function AdminSchedulesPage() {
                                     <SelectValue placeholder="Jobdesk" />
                                   </SelectTrigger>
                                   <SelectContent>
-                                    {jobdesks.map(jobdesk => (
-                                      <SelectItem key={jobdesk} value={jobdesk}>{jobdesk}</SelectItem>
-                                    ))}
+                                    {jobdesks.map(jobdesk => {
+                                        const isTaken = assignedJobdesksForDay.includes(jobdesk);
+                                        const isCurrentUserJobdesk = currentJobdesk === jobdesk;
+                                        return (
+                                           <SelectItem key={jobdesk} value={jobdesk} disabled={isTaken && !isCurrentUserJobdesk}>
+                                               {jobdesk}
+                                           </SelectItem>
+                                        );
+                                    })}
                                   </SelectContent>
                                 </Select>
                             )}
@@ -161,3 +214,4 @@ export default function AdminSchedulesPage() {
     </Card>
   );
 }
+
