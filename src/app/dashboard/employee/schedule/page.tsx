@@ -88,13 +88,12 @@ export default function EmployeeSchedulePage() {
                         <div>
                             <h3 className="font-semibold text-lg mb-2">Rekan Kerja yang Bertugas</h3>
                             <div className="space-y-4">
-                                {colleaguesOnDuty.length > 0 ? colleaguesOnDuty.map((colleague, index) => {
+                                {colleaguesOnDuty.length > 0 ? colleaguesOnDuty.map((colleague) => {
                                     const shift = colleagueShifts[colleague.id];
                                     let jobdeskInfo = '';
                                     if (shift === 'Pagi') {
                                         // Jika ada lebih dari satu orang di shift pagi, bagi tugas
                                         if (morningShiftColleagues.length > 1) {
-                                            const morningIndex = morningShiftColleagues.findIndex(c => c.id === colleague.id);
                                             // Pengguna saat ini handle WA, jadi rekan kerja pagi pertama handle Email
                                             jobdeskInfo = '(Jobdesk: Handle Email)';
                                         } else {
