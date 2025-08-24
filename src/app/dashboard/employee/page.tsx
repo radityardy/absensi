@@ -1,54 +1,38 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, memo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Clock, Fingerprint, LogIn, LogOut, History, Briefcase, Calendar } from 'lucide-react';
-import { currentUser, leaveRequests, swapRequests, attendanceLogs, shiftSchedules } from '@/lib/data';
+import { Clock, Fingerprint, LogIn, LogOut, History, Briefcase, Calendar as CalendarIcon, Send, Replace } from 'lucide-react';
+import { currentUser, users as allUsers, leaveRequests as initialLeaveRequests, swapRequests as initialSwapRequests, attendanceLogs, shiftSchedules } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import type { LeaveRequest, SwapRequest, AttendanceLog } from '@/lib/types';
-import { format, set, addHours } from 'date-fns';
+import type { LeaveRequest, SwapRequest, AttendanceLog, User, Jobdesk } from '@/lib/types';
+import { format, set, addHours, addDays, differenceInCalendarDays, isSameWeek } from 'date-fns';
+import { Calendar } from '@/components/ui/calendar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { scheduleStore } from '@/lib/store';
+import { Label } from '@/components/ui/label';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Textarea } from '@/components/ui/textarea';
+import { DateRange } from 'react-day-picker';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-
-export default function EmployeeDashboard() {
+// Memoized Dashboard Component
+const DashboardTab = memo(function DashboardTab() {
   const [isCheckedIn, setIsCheckedIn] = useState(true);
   const [currentTime, setCurrentTime] = useState('');
   const [currentDate, setCurrentDate] = useState('');
   const [isShiftOver, setIsShiftOver] = useState(false);
   const { toast } = useToast();
 
-  const [userLeaveRequests, setUserLeaveRequests] = useState<LeaveRequest[]>([]);
-  const [userSwapRequests, setUserSwapRequests] = useState<SwapRequest[]>([]);
-
-  // Find today's shift for the current user
   const todayLog = attendanceLogs.find(log => log.userId === currentUser.id && new Date(log.checkIn).toDateString() === new Date().toDateString());
   const todayShift = todayLog ? todayLog.shift : null;
   const shiftInfo = todayShift ? shiftSchedules[todayShift] : null;
 
   useEffect(() => {
-    // Load initial data from localStorage or fallback to mock data
-    const storedLeaveRequests = localStorage.getItem('leaveRequests');
-    const storedSwapRequests = localStorage.getItem('swapRequests');
-    
-    setUserLeaveRequests(storedLeaveRequests ? JSON.parse(storedLeaveRequests) : leaveRequests.filter(r => r.userId === currentUser.id));
-    setUserSwapRequests(storedSwapRequests ? JSON.parse(storedSwapRequests) : swapRequests.filter(r => r.requestingUserId === currentUser.id || r.requestedUserId === currentUser.id));
-
-    const handleStorageChange = () => {
-      const updatedLeave = localStorage.getItem('leaveRequests');
-      const updatedSwap = localStorage.getItem('swapRequests');
-      if (updatedLeave) {
-        setUserLeaveRequests(JSON.parse(updatedLeave));
-      }
-      if (updatedSwap) {
-        setUserSwapRequests(JSON.parse(updatedSwap));
-      }
-    };
-    
-    window.addEventListener('storage', handleStorageChange);
-    
     const timer = setInterval(() => {
       const now = new Date();
       setCurrentTime(now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }));
@@ -59,18 +43,11 @@ export default function EmployeeDashboard() {
           const autoCheckoutTime = addHours(shiftEndTime, 1);
           setIsShiftOver(now >= autoCheckoutTime);
       } else {
-          // If no shift today, maybe they can't check in/out? For now, allow checkout anytime.
           setIsShiftOver(true);
       }
-
     }, 1000);
-
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('storage', handleStorageChange);
-    }
+    return () => clearInterval(timer);
   }, [shiftInfo]);
-
 
   const handleCheckInOut = () => {
     const newStatus = !isCheckedIn;
@@ -80,13 +57,12 @@ export default function EmployeeDashboard() {
       description: `Your status has been updated.`,
     });
   };
-  
-  const userAttendanceLogs = attendanceLogs.filter(log => log.userId === currentUser.id);
 
+  const userAttendanceLogs = attendanceLogs.filter(log => log.userId === currentUser.id);
   const canCheckOut = isCheckedIn && isShiftOver;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
+    <div className="grid gap-6 lg:grid-cols-3 mt-4">
       <div className="lg:col-span-2 space-y-6">
         <Card>
           <CardHeader>
@@ -97,12 +73,12 @@ export default function EmployeeDashboard() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Fingerprint /> Attendance</CardTitle>
-             <CardDescription>Your current status and recent check-in/out history.</CardDescription>
+            <CardDescription>Your current status and recent check-in/out history.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 bg-accent/50 rounded-lg">
                 <div className="text-lg">
-                You are currently <span className="font-bold text-primary">{isCheckedIn ? 'Checked In' : 'Checked Out'}</span>.
+                  You are currently <span className="font-bold text-primary">{isCheckedIn ? 'Checked In' : 'Checked Out'}</span>.
                 </div>
                 <TooltipProvider>
                   <Tooltip>
@@ -174,64 +150,423 @@ export default function EmployeeDashboard() {
                 <div className="p-3 bg-accent/50 rounded-lg text-center">
                     <div className="font-mono text-2xl font-bold text-primary">{currentTime}</div>
                     <div className="text-xs text-muted-foreground flex items-center justify-center gap-2 mt-1">
-                        <Calendar className="h-4 w-4" />
+                        <CalendarIcon className="h-4 w-4" />
                         <span>{currentDate}</span>
                     </div>
                 </div>
              )}
           </CardContent>
         </Card>
-        <Card>
-           <CardHeader>
-             <CardTitle>My Requests</CardTitle>
-             <CardDescription>History of your leave and swap requests.</CardDescription>
-           </CardHeader>
-           <CardContent>
-                <Tabs defaultValue="leave">
-                    <TabsList className="grid w-full grid-cols-2">
-                        <TabsTrigger value="leave">Leave</TabsTrigger>
-                        <TabsTrigger value="swap">Swap</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="leave" className="mt-4">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Date</TableHead>
-                                    <TableHead>Status</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {userLeaveRequests.map(req => (
-                                    <TableRow key={req.id}>
-                                        <TableCell>{new Date(req.startDate).toLocaleDateString()}</TableCell>
-                                        <TableCell><Badge variant={req.status === 'Approved' ? 'secondary' : req.status === 'Pending' ? 'outline' : 'destructive'}>{req.status}</Badge></TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TabsContent>
-                    <TabsContent value="swap" className="mt-4">
-                         <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>With</TableHead>
-                                    <TableHead>Status</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {userSwapRequests.map(req => (
-                                    <TableRow key={req.id}>
-                                        <TableCell>{req.requestedUserName}</TableCell>
-                                        <TableCell><Badge variant={req.status === 'Approved' ? 'secondary' : req.status === 'Pending' ? 'outline' : 'destructive'}>{req.status}</Badge></TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TabsContent>
-                </Tabs>
-           </CardContent>
-        </Card>
       </div>
     </div>
+  );
+});
+
+// Memoized Schedule Component
+const ScheduleTab = memo(function ScheduleTab() {
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
+  const [scheduleData, setScheduleData] = useState(scheduleStore.data);
+
+  useEffect(() => {
+    const unsubscribe = scheduleStore.subscribe(() => {
+      setScheduleData({ ...scheduleStore.data });
+    });
+    return unsubscribe;
+  }, []);
+
+  const colleagues = allUsers.filter(user => user.id !== currentUser.id && user.role === 'employee');
+
+  const selectedDateString = selectedDate ? format(selectedDate, 'yyyy-MM-dd') : '';
+  const myScheduleKey = `${currentUser.id}-${selectedDateString}`;
+  const myShiftData = scheduleData[myScheduleKey];
+  const myShift = myShiftData?.shift;
+  const myJobdesk = myShiftData?.jobdesk;
+  const shiftInfo = myShift ? shiftSchedules[myShift] : null;
+
+  const colleaguesOnDuty = colleagues.map(colleague => {
+      const key = `${colleague.id}-${selectedDateString}`;
+      const colleagueShiftData = scheduleData[key];
+      if (colleagueShiftData && colleagueShiftData.shift !== 'Off' && colleagueShiftData.shift !== 'Unassigned' && colleagueShiftData.shift !== 'Cuti') {
+          return {
+              ...colleague,
+              shift: colleagueShiftData.shift,
+              jobdesk: colleagueShiftData.jobdesk
+          };
+      }
+      return null;
+  }).filter((c): c is User & { shift: string; jobdesk?: Jobdesk } => c !== null);
+
+  const isDayOff = !myShift || myShift === 'Off' || myShift === 'Unassigned' || myShift === 'Cuti';
+
+  return (
+    <div className="grid gap-6 md:grid-cols-2 mt-4">
+        <div className="lg:col-span-1">
+            <Card className="flex flex-col h-full">
+                <CardHeader>
+                    <CardTitle>My Schedule</CardTitle>
+                    <CardDescription>This is your work schedule. Click a date to see details.</CardDescription>
+                </CardHeader>
+                <CardContent className="flex-1 flex justify-center items-center">
+                    <Calendar
+                        mode="single"
+                        selected={selectedDate}
+                        onSelect={setSelectedDate}
+                        className="p-0"
+                        classNames={{
+                            month: "w-full space-y-4",
+                            table: "w-full border-collapse",
+                            head_row: "flex justify-around",
+                            row: "flex w-full mt-2 justify-around",
+                        }}
+                        components={{
+                            DayContent: ({ date }) => {
+                                const dateString = format(date, 'yyyy-MM-dd');
+                                const key = `${currentUser.id}-${dateString}`;
+                                const dayShift = scheduleStore.data[key]?.shift;
+                                let content = null;
+                                if (dayShift && dayShift !== 'Unassigned') {
+                                    content = dayShift;
+                                }
+
+                                if (content) {
+                                  return <div className="text-xs text-primary mt-1">{content}</div>;
+                                }
+                                return null;
+                            },
+                        }}
+                    />
+                </CardContent>
+            </Card>
+        </div>
+        <div className="lg:col-span-1">
+            {selectedDate && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Details for {format(selectedDate, 'PPP')}</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                        {isDayOff ? (
+                            <div className="flex flex-col items-center justify-center text-center p-8 bg-accent/50 h-full rounded-md">
+                                <p className="text-lg font-semibold">{myShift === 'Cuti' ? 'You are on leave.' : 'You have a day off.'}</p>
+                                <p className="text-muted-foreground">No schedule for this date.</p>
+                            </div>
+                        ) : (
+                            <>
+                                <div>
+                                    <h3 className="font-semibold text-lg mb-2">Your Schedule</h3>
+                                    <div className="p-4 bg-accent/50 rounded-md">
+                                        <p className="font-bold text-primary">{myShift}</p>
+                                        {shiftInfo && (
+                                            <p className="text-muted-foreground">
+                                                {`${String(shiftInfo.start.hour).padStart(2, '0')}:${String(shiftInfo.start.minute).padStart(2, '0')} - ${String(shiftInfo.end.hour).padStart(2, '0')}:${String(shiftInfo.end.minute).padStart(2, '0')}`}
+                                            </p>
+                                        )}
+                                        {myJobdesk && (
+                                          <p className="text-muted-foreground">
+                                              Jobdesk: {myJobdesk}
+                                          </p>
+                                        )}
+                                    </div>
+                                </div>
+                                <div>
+                                    <h3 className="font-semibold text-lg mb-2">Colleagues on Duty</h3>
+                                    <div className="space-y-4">
+                                        {colleaguesOnDuty.length > 0 ? colleaguesOnDuty.map((colleague) => (
+                                            <div key={colleague.id} className="flex items-center gap-4 p-3 bg-accent/50 rounded-md">
+                                                <Avatar>
+                                                    <AvatarImage src={colleague.avatarUrl} />
+                                                    <AvatarFallback>{colleague.name.charAt(0)}</AvatarFallback>
+                                                </Avatar>
+                                                <div>
+                                                    <p className="font-semibold">{colleague.name}</p>
+                                                    <p className="text-sm text-muted-foreground">
+                                                        Shift: {colleague.shift}
+                                                        {colleague.jobdesk && ` (Jobdesk: ${colleague.jobdesk})`}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        )) : <p className="text-sm text-muted-foreground">No other colleagues are on duty today.</p>}
+                                    </div>
+                                </div>
+                            </>
+                        )}
+                    </CardContent>
+                </Card>
+            )}
+        </div>
+    </div>
+  );
+});
+
+// Memoized Leave Component
+const LeaveTab = memo(function LeaveTab() {
+  const [history, setHistory] = useState<LeaveRequest[]>([]);
+  const [date, setDate] = useState<DateRange | undefined>();
+  const [reason, setReason] = useState('');
+  const { toast } = useToast();
+
+  useEffect(() => {
+    const storedData = localStorage.getItem('leaveRequests');
+    setHistory(storedData ? JSON.parse(storedData) : initialLeaveRequests.filter(r => r.userId === currentUser.id));
+  }, []);
+
+  const handleSubmit = () => {
+    if (!date?.from || !date?.to || !reason) {
+      toast({
+        variant: 'destructive',
+        title: 'Gagal Mengirim Permintaan',
+        description: 'Silakan isi semua kolom sebelum mengirim.',
+      });
+      return;
+    }
+
+    const newRequest: LeaveRequest = {
+      id: `l${history.length + 10}`,
+      userId: currentUser.id,
+      userName: currentUser.name,
+      startDate: date.from,
+      endDate: date.to,
+      reason: reason,
+      status: 'Pending',
+    };
+    
+    const updatedHistory = [newRequest, ...history];
+    setHistory(updatedHistory);
+    localStorage.setItem('leaveRequests', JSON.stringify(updatedHistory));
+    window.dispatchEvent(new Event('storage'));
+
+    setDate(undefined);
+    setReason('');
+
+    toast({
+      title: 'Permintaan Terkirim',
+      description: 'Permintaan cuti Anda telah berhasil dikirim.',
+    });
+  };
+
+  const isDayDisabled = (day: Date) => day.getDay() !== 1 && day.getDay() !== 3 && day.getDay() !== 4;
+
+  const handleDateSelect = (selectedRange: DateRange | undefined) => {
+    if (selectedRange?.from && selectedRange?.to) {
+      if (differenceInCalendarDays(selectedRange.to, selectedRange.from) > 1 || !isSameWeek(selectedRange.from, selectedRange.to, { weekStartsOn: 1 })) {
+        toast({ variant: "destructive", title: "Pemilihan Tanggal Tidak Valid", description: "Anda hanya dapat memilih maksimal 2 hari berturut-turut dalam minggu yang sama." });
+        setDate(undefined);
+        return;
+      }
+    }
+    setDate(selectedRange);
+  };
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-2 mt-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>Request Leave</CardTitle>
+          <CardDescription>Fill out the form to request time off.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="date">Date Range</Label>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button id="date" variant={"outline"} className="w-full justify-start text-left font-normal">
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {date?.from ? (date.to ? `${format(date.from, "LLL dd, y")} - ${format(date.to, "LLL dd, y")}` : format(date.from, "LLL dd, y")) : <span>Pick a date</span>}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar initialFocus mode="range" defaultMonth={date?.from} selected={date} onSelect={handleDateSelect} numberOfMonths={2} disabled={[{ before: addDays(new Date(), 1) }, isDayDisabled]}/>
+              </PopoverContent>
+            </Popover>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="reason">Reason</Label>
+            <Textarea id="reason" placeholder="Please provide a brief reason for your leave..." value={reason} onChange={(e) => setReason(e.target.value)} />
+          </div>
+          <Button className="w-full" onClick={handleSubmit}><Send className="mr-2 h-4 w-4" /> Submit Request</Button>
+        </CardContent>
+      </Card>
+      
+      <Card>
+        <CardHeader>
+          <CardTitle>My Leave History</CardTitle>
+          <CardDescription>Your past and pending leave requests.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Start Date</TableHead>
+                <TableHead>End Date</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {history.map(request => (
+                <TableRow key={request.id}>
+                  <TableCell>{new Date(request.startDate).toLocaleDateString()}</TableCell>
+                  <TableCell>{new Date(request.endDate).toLocaleDateString()}</TableCell>
+                  <TableCell><Badge variant={request.status === 'Approved' ? 'secondary' : request.status === 'Pending' ? 'outline' : 'destructive'}>{request.status}</Badge></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+});
+
+// Memoized Swap Component
+const SwapTab = memo(function SwapTab() {
+  const [yourShiftDate, setYourShiftDate] = useState<Date | undefined>();
+  const [theirShiftDate, setTheirShiftDate] = useState<Date | undefined>();
+  const [colleagueId, setColleagueId] = useState<string | undefined>();
+  const [history, setHistory] = useState<SwapRequest[]>([]);
+  const { toast } = useToast();
+  const tomorrow = addDays(new Date(), 1);
+
+  const colleagues = allUsers.filter(u => u.role === 'employee' && u.id !== currentUser.id);
+
+  useEffect(() => {
+    const storedData = localStorage.getItem('swapRequests');
+    setHistory(storedData ? JSON.parse(storedData) : initialSwapRequests.filter(r => r.requestingUserId === currentUser.id || r.requestedUserId === currentUser.id));
+  }, []);
+
+  const handleSendRequest = () => {
+    const selectedColleague = colleagues.find(c => c.id === colleagueId);
+    if (!yourShiftDate || !theirShiftDate || !selectedColleague) {
+      toast({ variant: 'destructive', title: 'Gagal Mengirim Permintaan', description: 'Silakan isi semua kolom sebelum mengirim.' });
+      return;
+    }
+
+    const newRequest: SwapRequest = {
+      id: `sw${history.length + 10}`,
+      requestingUserId: currentUser.id,
+      requestingUserName: currentUser.name,
+      requestedUserId: selectedColleague.id,
+      requestedUserName: selectedColleague.name,
+      requestingUserShift: { date: yourShiftDate, shift: 'Morning' },
+      requestedUserShift: { date: theirShiftDate, shift: 'Afternoon' },
+      status: 'Pending',
+    };
+    
+    const updatedHistory = [newRequest, ...history];
+    setHistory(updatedHistory);
+    localStorage.setItem('swapRequests', JSON.stringify(updatedHistory));
+    window.dispatchEvent(new Event('storage'));
+
+    setYourShiftDate(undefined);
+    setTheirShiftDate(undefined);
+    setColleagueId(undefined);
+
+    toast({ title: 'Permintaan Terkirim', description: 'Permintaan pertukaran Anda telah berhasil dikirim.' });
+  };
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-2 mt-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>Minta Tukar Jadwal</CardTitle>
+          <CardDescription>Usulkan pertukaran shift dengan rekan kerja.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="space-y-4">
+            <div>
+              <Label>Shift Anda untuk Ditukar</Label>
+              <Popover>
+                  <PopoverTrigger asChild>
+                  <Button variant="outline" className="w-full justify-start text-left font-normal mt-2">
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {yourShiftDate ? format(yourShiftDate, 'PPP') : <span>Pilih tanggal shift Anda</span>}
+                  </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar mode="single" selected={yourShiftDate} onSelect={setYourShiftDate} disabled={{ before: tomorrow }} />
+                  </PopoverContent>
+              </Popover>
+            </div>
+            <div>
+              <Label>Rekan Kerja untuk Diajak Tukar</Label>
+              <Select value={colleagueId} onValueChange={setColleagueId}>
+                <SelectTrigger className="w-full mt-2"><SelectValue placeholder="Pilih rekan kerja" /></SelectTrigger>
+                <SelectContent>
+                  {colleagues.map(colleague => (<SelectItem key={colleague.id} value={colleague.id}>{colleague.name}</SelectItem>))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Shift Mereka untuk Ditukar</Label>
+              <Popover>
+                  <PopoverTrigger asChild>
+                  <Button variant="outline" className="w-full justify-start text-left font-normal mt-2">
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                       {theirShiftDate ? format(theirShiftDate, 'PPP') : <span>Pilih tanggal shift mereka</span>}
+                  </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar mode="single" selected={theirShiftDate} onSelect={setTheirShiftDate} disabled={{ before: tomorrow }} />
+                  </PopoverContent>
+              </Popover>
+            </div>
+          </div>
+          <Button className="w-full" onClick={handleSendRequest}><Replace className="mr-2 h-4 w-4" /> Kirim Permintaan Tukar</Button>
+        </CardContent>
+      </Card>
+      
+      <Card>
+        <CardHeader>
+          <CardTitle>Riwayat Pertukaran Saya</CardTitle>
+          <CardDescription>Riwayat permintaan pertukaran Anda yang lalu dan yang tertunda.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Dengan</TableHead>
+                <TableHead>Tanggal Anda</TableHead>
+                <TableHead>Tanggal Mereka</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {history.map(request => (
+                <TableRow key={request.id}>
+                  <TableCell>{request.requestedUserName}</TableCell>
+                  <TableCell>{new Date(request.requestingUserShift.date).toLocaleDateString()}</TableCell>
+                  <TableCell>{new Date(request.requestedUserShift.date).toLocaleDateString()}</TableCell>
+                  <TableCell><Badge variant={request.status === 'Approved' ? 'secondary' : request.status === 'Pending' ? 'outline' : 'destructive'}>{request.status}</Badge></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+});
+
+export default function EmployeeDashboard() {
+  return (
+    <Tabs defaultValue="dashboard" className="w-full">
+      <TabsList className="grid w-full grid-cols-4">
+        <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
+        <TabsTrigger value="schedule">My Schedule</TabsTrigger>
+        <TabsTrigger value="leave">Leave Request</TabsTrigger>
+        <TabsTrigger value="swap">Swap Request</TabsTrigger>
+      </TabsList>
+      <TabsContent value="dashboard">
+        <DashboardTab />
+      </TabsContent>
+      <TabsContent value="schedule">
+        <ScheduleTab />
+      </TabsContent>
+      <TabsContent value="leave">
+        <LeaveTab />
+      </TabsContent>
+      <TabsContent value="swap">
+        <SwapTab />
+      </TabsContent>
+    </Tabs>
   );
 }

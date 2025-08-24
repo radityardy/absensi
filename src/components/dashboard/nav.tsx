@@ -1,4 +1,3 @@
-
 'use client';
 
 import Link from 'next/link';
@@ -58,7 +57,7 @@ export function Nav() {
         <SidebarMenu>
           {navItems.map((item) => (
             <SidebarMenuItem key={item.href}>
-              <Link href={item.href}>
+              <Link href={isAdmin ? item.href : '/dashboard/employee'}>
                 <SidebarMenuButton
                   asChild
                   isActive={pathname === item.href || (item.href !== '/dashboard/admin' && item.href !== '/dashboard/employee' && pathname.startsWith(item.href))}
