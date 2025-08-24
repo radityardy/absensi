@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -13,11 +12,11 @@ export default function EmployeeSchedulePage() {
           <CardDescription>Here is your work schedule for the month. Click on a date to see details.</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="border rounded-md">
+          <div className="border rounded-md flex">
             <Calendar
               mode="single"
               selected={new Date()}
-              className="w-full"
+              className="p-0 flex-1"
               components={{
                 DayContent: ({ date }) => {
                   const day = date.getDay();
