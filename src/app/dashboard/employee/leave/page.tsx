@@ -13,7 +13,7 @@ import { leaveRequests, currentUser } from '@/lib/data';
 import type { LeaveRequest } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { DateRange } from 'react-day-picker';
-import { addDays, format } from 'date-fns';
+import { addDays, format, differenceInCalendarDays, isSameWeek } from 'date-fns';
 
 const initialLeaveRequests = leaveRequests.filter(r => r.userId === currentUser.id);
 
@@ -65,9 +65,29 @@ export default function EmployeeLeavePage() {
   
   const isDayDisabled = (day: Date) => {
     const dayOfWeek = day.getDay();
-    // Disable Sunday, Tuesday, Friday, Saturday
-    return dayOfWeek === 0 || dayOfWeek === 2 || dayOfWeek === 5 || dayOfWeek === 6;
+    // Allow Monday, Wednesday, Thursday
+    return dayOfWeek !== 1 && dayOfWeek !== 3 && dayOfWeek !== 4;
   }
+
+  const handleDateSelect = (selectedRange: DateRange | undefined) => {
+    if (selectedRange?.from && selectedRange?.to) {
+      const daysDifference = differenceInCalendarDays(selectedRange.to, selectedRange.from);
+      const sameWeek = isSameWeek(selectedRange.from, selectedRange.to, { weekStartsOn: 1 /* Monday */ });
+
+      if (daysDifference > 1 || !sameWeek) {
+        toast({
+          variant: "destructive",
+          title: "Pemilihan Tanggal Tidak Valid",
+          description: "Anda hanya dapat memilih maksimal 2 hari berturut-turut dalam minggu yang sama.",
+        });
+        // Reset selection by setting only the first day
+        setDate({ from: selectedRange.from, to: undefined });
+        return;
+      }
+    }
+    setDate(selectedRange);
+  };
+
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
@@ -107,7 +127,7 @@ export default function EmployeeLeavePage() {
                   mode="range"
                   defaultMonth={date?.from}
                   selected={date}
-                  onSelect={setDate}
+                  onSelect={handleDateSelect}
                   numberOfMonths={2}
                   disabled={[
                     { before: addDays(new Date(), 1) },
