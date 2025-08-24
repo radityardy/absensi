@@ -8,15 +8,24 @@ import { Badge } from '@/components/ui/badge';
 import { Clock, Fingerprint, LogIn, LogOut, History } from 'lucide-react';
 import { currentUser, leaveRequests, swapRequests, attendanceLogs } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+
 
 export default function EmployeeDashboard() {
   const [isCheckedIn, setIsCheckedIn] = useState(true);
   const [currentTime, setCurrentTime] = useState('');
+  const [isShiftOver, setIsShiftOver] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setCurrentTime(new Date().toLocaleTimeString());
+      const now = new Date();
+      setCurrentTime(now.toLocaleTimeString());
+
+      const shiftEndTime = new Date();
+      shiftEndTime.setHours(17, 0, 0, 0); // 5:00 PM
+      setIsShiftOver(now >= shiftEndTime);
+
     }, 1000);
     return () => clearInterval(timer);
   }, []);
@@ -34,6 +43,8 @@ export default function EmployeeDashboard() {
   const userLeaveRequests = leaveRequests.filter(r => r.userId === currentUser.id);
   const userSwapRequests = swapRequests.filter(r => r.requestingUserId === currentUser.id);
   const userAttendanceLogs = attendanceLogs.filter(log => log.userId === currentUser.id);
+
+  const canCheckOut = isCheckedIn && isShiftOver;
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
@@ -54,10 +65,23 @@ export default function EmployeeDashboard() {
                 <div className="text-lg">
                 You are currently <span className="font-bold text-primary">{isCheckedIn ? 'Checked In' : 'Checked Out'}</span>.
                 </div>
-                <Button size="lg" onClick={handleCheckInOut}>
-                {isCheckedIn ? <LogOut className="mr-2 h-5 w-5" /> : <LogIn className="mr-2 h-5 w-5" />}
-                {isCheckedIn ? 'Check Out' : 'Check In'}
-                </Button>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span tabIndex={0}>
+                         <Button size="lg" onClick={handleCheckInOut} disabled={isCheckedIn && !isShiftOver}>
+                           {isCheckedIn ? <LogOut className="mr-2 h-5 w-5" /> : <LogIn className="mr-2 h-5 w-5" />}
+                           {isCheckedIn ? 'Check Out' : 'Check In'}
+                         </Button>
+                      </span>
+                    </TooltipTrigger>
+                    {isCheckedIn && !isShiftOver && (
+                      <TooltipContent>
+                        <p>You can check out after your shift ends at 5:00 PM.</p>
+                      </TooltipContent>
+                    )}
+                  </Tooltip>
+                </TooltipProvider>
             </div>
              <div className="space-y-2">
                 <h3 className="font-semibold flex items-center gap-2 text-sm"><History className="h-4 w-4" /> Attendance Log</h3>
