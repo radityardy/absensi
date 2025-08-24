@@ -2,30 +2,48 @@
 'use client';
 
 import * as React from 'react';
-import { addDays, format, startOfWeek } from 'date-fns';
+import { addDays, format, startOfWeek, subDays } from 'date-fns';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { users } from '@/lib/data';
 
 const shifts: ('Morning' | 'Afternoon' | 'Night' | 'Off')[] = ['Morning', 'Afternoon', 'Night', 'Off'];
 const employeeUsers = users.filter(u => u.role === 'employee');
 
-const getWeekDays = () => {
-    const today = new Date();
-    // Start of the week is Monday
-    const weekStart = startOfWeek(today, { weekStartsOn: 1 });
-    return Array.from({ length: 7 }).map((_, i) => addDays(weekStart, i));
+const getWeekDays = (startDate: Date) => {
+    return Array.from({ length: 7 }).map((_, i) => addDays(startDate, i));
 };
 
 export default function AdminSchedulesPage() {
-  const weekDates = getWeekDays();
+  const [weekStartDate, setWeekStartDate] = React.useState(startOfWeek(new Date(), { weekStartsOn: 1 }));
+  const weekDates = getWeekDays(weekStartDate);
+
+  const handlePreviousWeek = () => {
+    setWeekStartDate(subDays(weekStartDate, 7));
+  };
+
+  const handleNextWeek = () => {
+    setWeekStartDate(addDays(weekStartDate, 7));
+  };
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Employee Schedules</CardTitle>
-        <CardDescription>Manage weekly shifts for all employees. Changes are saved automatically.</CardDescription>
+      <CardHeader className="flex flex-row items-center justify-between">
+        <div>
+            <CardTitle>Employee Schedules</CardTitle>
+            <CardDescription>Manage weekly shifts for all employees. Changes are saved automatically.</CardDescription>
+        </div>
+        <div className="flex items-center gap-2">
+            <Button variant="outline" size="icon" onClick={handlePreviousWeek}>
+                <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button variant="outline" size="icon" onClick={handleNextWeek}>
+                <ChevronRight className="h-4 w-4" />
+            </Button>
+        </div>
       </CardHeader>
       <CardContent>
         <div className="overflow-x-auto">
