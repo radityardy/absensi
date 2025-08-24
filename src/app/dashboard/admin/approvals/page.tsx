@@ -9,7 +9,7 @@ import { leaveRequests as initialLeaveRequests, swapRequests as initialSwapReque
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
-import { scheduleStore } from '../schedules/page';
+import { scheduleStore } from '@/lib/store';
 import { format, eachDayOfInterval } from 'date-fns';
 import type { LeaveRequest, SwapRequest } from '@/lib/types';
 
