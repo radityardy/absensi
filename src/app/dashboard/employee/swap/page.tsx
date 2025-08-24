@@ -1,3 +1,7 @@
+'use client';
+
+import * as React from 'react';
+import { addDays, format } from 'date-fns';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -13,6 +17,10 @@ const colleagues = users.filter(u => u.role === 'employee' && u.id !== currentUs
 const userSwapRequests = swapRequests.filter(r => r.requestingUserId === currentUser.id);
 
 export default function EmployeeSwapPage() {
+    const [yourShiftDate, setYourShiftDate] = React.useState<Date | undefined>();
+    const [theirShiftDate, setTheirShiftDate] = React.useState<Date | undefined>();
+    const tomorrow = addDays(new Date(), 1);
+
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <Card>
@@ -28,11 +36,16 @@ export default function EmployeeSwapPage() {
                   <PopoverTrigger asChild>
                   <Button variant="outline" className="w-full justify-start text-left font-normal mt-2">
                       <CalendarIcon className="mr-2 h-4 w-4" />
-                      Select your shift date
+                      {yourShiftDate ? format(yourShiftDate, 'PPP') : <span>Select your shift date</span>}
                   </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar mode="single" />
+                  <Calendar 
+                    mode="single"
+                    selected={yourShiftDate}
+                    onSelect={setYourShiftDate}
+                    disabled={{ before: tomorrow }}
+                   />
                   </PopoverContent>
               </Popover>
             </div>
@@ -57,11 +70,16 @@ export default function EmployeeSwapPage() {
                   <PopoverTrigger asChild>
                   <Button variant="outline" className="w-full justify-start text-left font-normal mt-2">
                       <CalendarIcon className="mr-2 h-4 w-4" />
-                      Select their shift date
+                       {theirShiftDate ? format(theirShiftDate, 'PPP') : <span>Select their shift date</span>}
                   </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar mode="single" />
+                  <Calendar
+                    mode="single"
+                    selected={theirShiftDate}
+                    onSelect={setTheirShiftDate}
+                    disabled={{ before: tomorrow }}
+                  />
                   </PopoverContent>
               </Popover>
             </div>
