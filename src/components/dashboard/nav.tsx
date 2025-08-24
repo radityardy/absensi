@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -11,6 +12,7 @@ import {
   Plane,
   Replace,
   Users,
+  UserPlus
 } from 'lucide-react';
 import {
   Sidebar,
@@ -26,6 +28,7 @@ import { Button } from '../ui/button';
 
 const adminNavItems = [
   { href: '/dashboard/admin', icon: LayoutDashboard, label: 'Dashboard' },
+  { href: '/dashboard/admin/employees', icon: UserPlus, label: 'Employees' },
   { href: '/dashboard/admin/schedules', icon: CalendarClock, label: 'Schedules' },
   { href: '/dashboard/admin/attendance', icon: Users, label: 'Attendance' },
   { href: '/dashboard/admin/approvals', icon: CheckCircle, label: 'Approvals' },
