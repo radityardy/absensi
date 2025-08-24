@@ -80,8 +80,8 @@ export default function EmployeeLeavePage() {
           title: "Pemilihan Tanggal Tidak Valid",
           description: "Anda hanya dapat memilih maksimal 2 hari berturut-turut dalam minggu yang sama.",
         });
-        // Reset selection by setting only the first day
-        setDate({ from: selectedRange.from, to: undefined });
+        // Reset selection completely to allow a new valid selection
+        setDate(undefined);
         return;
       }
     }
