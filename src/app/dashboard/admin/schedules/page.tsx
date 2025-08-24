@@ -1,8 +1,9 @@
 
+
 'use client';
 
 import * as React from 'react';
-import { addDays, format, startOfWeek, subDays, isSameDay } from 'date-fns';
+import { addDays, format, startOfWeek, subDays } from 'date-fns';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -57,30 +58,33 @@ export default function AdminSchedulesPage() {
 
   const handleShiftChange = (userId: string, date: Date, newShift: Shift) => {
       const key = `${userId}-${format(date, 'yyyy-MM-dd')}`;
-      const needsJobdesk = ['Pagi 1', 'Pagi 2', 'Middle'].includes(newShift);
+      
       const assignedShiftsOnDay = getAssignedShiftsForDay(date);
+      const assignedJobdesks = assignedShiftsOnDay
+          .filter(s => ['Pagi 1', 'Pagi 2', 'Middle'].includes(s.shift) && s.jobdesk)
+          .map(s => s.jobdesk);
 
       // Check if the shift is already taken by another user on the same day
-      if (newShift !== 'Unassigned' && newShift !== 'Off' && assignedShiftsOnDay.some(s => s.shift === newShift)) {
-          toast({
-              variant: 'destructive',
-              title: 'Shift Already Taken',
-              description: `The "${newShift}" shift is already assigned to another employee on this day.`,
-          });
-          return; // Prevent state update
+      if (newShift !== 'Unassigned' && newShift !== 'Off') {
+          const isShiftTaken = assignedShiftsOnDay.some(s => s.shift === newShift);
+          if (isShiftTaken) {
+              toast({
+                  variant: 'destructive',
+                  title: 'Shift Already Taken',
+                  description: `The "${newShift}" shift is already assigned to another employee on this day.`,
+              });
+              return; // Prevent state update
+          }
       }
 
+      const isPagi1Taken = assignedShiftsOnDay.some(s => s.shift === 'Pagi 1');
+      const isPagi2Taken = assignedShiftsOnDay.some(s => s.shift === 'Pagi 2');
+      
       let newJobdesk: Jobdesk | undefined = undefined;
+      const needsJobdesk = (newShift === 'Pagi 1' || newShift === 'Pagi 2') || (newShift === 'Middle' && (!isPagi1Taken || !isPagi2Taken));
 
       if (needsJobdesk) {
-          const assignedJobdesks = assignedShiftsOnDay
-              .filter(s => ['Pagi 1', 'Pagi 2', 'Middle'].includes(s.shift) && s.jobdesk)
-              .map(s => s.jobdesk);
-          
-          if (assignedJobdesks.includes('WA') && assignedJobdesks.includes('Email')) {
-              // Both jobdesks are taken, this case might be rare with shift validation
-              newJobdesk = 'WA'; 
-          } else if (assignedJobdesks.includes('WA')) {
+          if (assignedJobdesks.includes('WA')) {
               newJobdesk = 'Email';
           } else if (assignedJobdesks.includes('Email')) {
               newJobdesk = 'WA';
@@ -150,60 +154,53 @@ export default function AdminSchedulesPage() {
                     const currentShiftData = scheduleData[key];
                     const currentShift = currentShiftData?.shift || 'Unassigned';
                     const currentJobdesk = currentShiftData?.jobdesk;
-                    const showJobdeskSelect = ['Pagi 1', 'Pagi 2', 'Middle'].includes(currentShift);
 
-                    const assignedShiftsForDay = getAssignedShiftsForDay(date);
-                    const assignedJobdesksForDay = assignedShiftsForDay
-                        .filter(s => s.jobdesk && ['Pagi 1', 'Pagi 2', 'Middle'].includes(s.shift))
-                        .map(s => s.jobdesk);
+                    const assignedShiftsOnDay = getAssignedShiftsForDay(date);
+                    const isPagi1Taken = assignedShiftsOnDay.some(s => s.shift === 'Pagi 1');
+                    const isPagi2Taken = assignedShiftsOnDay.some(s => s.shift === 'Pagi 2');
+                    
+                    const showJobdesk = (currentShift === 'Pagi 1' || currentShift === 'Pagi 2') || (currentShift === 'Middle' && (!isPagi1Taken || !isPagi2Taken));
 
                     return (
-                      <TableCell key={`${user.id}-${date.toISOString()}`} className="text-center">
-                        <div className="flex items-center justify-center gap-2">
-                            <Select 
-                                value={currentShift} 
-                                onValueChange={(value: Shift) => handleShiftChange(user.id, date, value)}
-                            >
-                              <SelectTrigger className="w-[120px]">
-                                <SelectValue placeholder="Select shift" />
+                      <TableCell key={date.toISOString()} className="text-center">
+                        <div className="flex gap-2">
+                           <Select 
+                              value={currentShift} 
+                              onValueChange={(newShift: Shift) => handleShiftChange(user.id, date, newShift)}
+                           >
+                              <SelectTrigger>
+                                  <SelectValue placeholder="Unassigned" />
                               </SelectTrigger>
                               <SelectContent>
                                 {allShifts.map(shift => {
-                                    const isTaken = shift !== 'Unassigned' && shift !== 'Off' && assignedShiftsForDay.some(s => s.shift === shift);
-                                    const isCurrentUserShift = currentShift === shift;
-                                    return (
-                                      <SelectItem key={shift} value={shift} disabled={isTaken && !isCurrentUserShift}>
-                                          {shift}
-                                      </SelectItem>
-                                    );
+                                  const isTaken = assignedShiftsOnDay.some(s => s.shift === shift && shift !== 'Unassigned' && shift !== 'Off');
+                                  return (
+                                    <SelectItem key={shift} value={shift} disabled={isTaken && currentShift !== shift}>
+                                      {shift}
+                                    </SelectItem>
+                                  )
                                 })}
                               </SelectContent>
-                            </Select>
+                           </Select>
 
-                            {showJobdeskSelect && (
-                               <Select 
-                                    value={currentJobdesk || 'WA'}
-                                    onValueChange={(value: Jobdesk) => handleJobdeskChange(user.id, date, value)}
-                               >
-                                  <SelectTrigger className="w-[100px]">
-                                    <SelectValue placeholder="Jobdesk" />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {jobdesks.map(jobdesk => {
-                                        const isTaken = assignedJobdesksForDay.includes(jobdesk);
-                                        const isCurrentUserJobdesk = currentJobdesk === jobdesk;
-                                        return (
-                                           <SelectItem key={jobdesk} value={jobdesk} disabled={isTaken && !isCurrentUserJobdesk}>
-                                               {jobdesk}
-                                           </SelectItem>
-                                        );
-                                    })}
-                                  </SelectContent>
-                                </Select>
-                            )}
+                           {showJobdesk && (
+                            <Select 
+                              value={currentJobdesk} 
+                              onValueChange={(newJobdesk: Jobdesk) => handleJobdeskChange(user.id, date, newJobdesk)}
+                            >
+                              <SelectTrigger>
+                                  <SelectValue placeholder="Jobdesk" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {jobdesks.map(jd => (
+                                  <SelectItem key={jd} value={jd}>{jd}</SelectItem>
+                                ))}
+                              </SelectContent>
+                           </Select>
+                           )}
                         </div>
                       </TableCell>
-                    )
+                    );
                   })}
                 </TableRow>
               ))}
@@ -214,4 +211,3 @@ export default function AdminSchedulesPage() {
     </Card>
   );
 }
-
