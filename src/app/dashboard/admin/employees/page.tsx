@@ -5,7 +5,7 @@ import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, MoreHorizontal, UserPlus } from 'lucide-react';
+import { MoreHorizontal, UserPlus } from 'lucide-react';
 import { users } from '@/lib/data';
 import type { User } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -28,17 +28,18 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useToast } from '@/hooks/use-toast';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const initialUsers = users.filter(u => u.role === 'employee');
 
 export default function AdminEmployeesPage() {
     const [employeeUsers, setEmployeeUsers] = React.useState<User[]>(initialUsers);
     const [isDialogOpen, setIsDialogOpen] = React.useState(false);
-    const [newEmployee, setNewEmployee] = React.useState({ name: '', email: '', position: ''});
+    const [newEmployee, setNewEmployee] = React.useState({ name: '', email: '', role: 'employee' as 'employee' | 'admin', password: '' });
     const { toast } = useToast();
 
     const handleAddEmployee = () => {
-        if (!newEmployee.name || !newEmployee.email || !newEmployee.position) {
+        if (!newEmployee.name || !newEmployee.email || !newEmployee.password || !newEmployee.role) {
             toast({
                 variant: 'destructive',
                 title: 'Gagal Menambah Karyawan',
@@ -49,9 +50,11 @@ export default function AdminEmployeesPage() {
 
         const newUser: User = {
             id: `u${employeeUsers.length + 10}`,
-            ...newEmployee,
-            role: 'employee',
+            name: newEmployee.name,
+            email: newEmployee.email,
+            role: newEmployee.role,
             avatarUrl: `https://placehold.co/100x100.png`,
+            position: '', // Position is no longer needed
         };
 
         setEmployeeUsers(prevUsers => [...prevUsers, newUser]);
@@ -62,7 +65,7 @@ export default function AdminEmployeesPage() {
         });
 
         // Reset form and close dialog
-        setNewEmployee({ name: '', email: '', position: '' });
+        setNewEmployee({ name: '', email: '', role: 'employee', password: '' });
         setIsDialogOpen(false);
     };
 
@@ -96,9 +99,21 @@ export default function AdminEmployeesPage() {
                             <Label htmlFor="email" className="text-right">Email</Label>
                             <Input id="email" type="email" value={newEmployee.email} onChange={(e) => setNewEmployee({...newEmployee, email: e.target.value})} className="col-span-3" />
                         </div>
+                         <div className="grid grid-cols-4 items-center gap-4">
+                            <Label htmlFor="role" className="text-right">Role</Label>
+                            <Select value={newEmployee.role} onValueChange={(value: 'admin' | 'employee') => setNewEmployee({...newEmployee, role: value})}>
+                                <SelectTrigger className="col-span-3">
+                                    <SelectValue placeholder="Pilih role" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="employee">Employee</SelectItem>
+                                    <SelectItem value="admin">Admin</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
                         <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="position" className="text-right">Posisi</Label>
-                            <Input id="position" value={newEmployee.position} onChange={(e) => setNewEmployee({...newEmployee, position: e.target.value})} className="col-span-3" />
+                            <Label htmlFor="password" className="text-right">Password</Label>
+                            <Input id="password" type="password" value={newEmployee.password} onChange={(e) => setNewEmployee({...newEmployee, password: e.target.value})} className="col-span-3" />
                         </div>
                     </div>
                     <DialogFooter>
@@ -114,7 +129,6 @@ export default function AdminEmployeesPage() {
             <TableRow>
               <TableHead>Karyawan</TableHead>
               <TableHead>Email</TableHead>
-              <TableHead>Posisi</TableHead>
               <TableHead className="text-right">Aksi</TableHead>
             </TableRow>
           </TableHeader>
@@ -131,7 +145,6 @@ export default function AdminEmployeesPage() {
                   </div>
                 </TableCell>
                 <TableCell>{user.email}</TableCell>
-                <TableCell>{user.position}</TableCell>
                 <TableCell className="text-right">
                    <DropdownMenu>
                       <DropdownMenuTrigger asChild>
