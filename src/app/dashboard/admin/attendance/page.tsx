@@ -46,6 +46,7 @@ export default function AdminAttendancePage() {
             <TableRow>
               <TableHead>Employee</TableHead>
               <TableHead>Date</TableHead>
+              <TableHead>Shift</TableHead>
               <TableHead>Check-in</TableHead>
               <TableHead>Check-out</TableHead>
               <TableHead>Status</TableHead>
@@ -56,6 +57,7 @@ export default function AdminAttendancePage() {
               <TableRow key={log.id}>
                 <TableCell>{log.userName}</TableCell>
                 <TableCell>{log.checkIn.toLocaleDateString()}</TableCell>
+                <TableCell>{log.shift}</TableCell>
                 <TableCell>{log.checkIn.toLocaleTimeString()}</TableCell>
                 <TableCell>{log.checkOut ? log.checkOut.toLocaleTimeString() : 'N/A'}</TableCell>
                 <TableCell>

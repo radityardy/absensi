@@ -28,10 +28,10 @@ export const swapRequests: SwapRequest[] = [
 ];
 
 export const attendanceLogs: AttendanceLog[] = [
-  { id: 'a1', userId: '2', userName: 'Alice Johnson', checkIn: new Date(new Date().setHours(8, 55, 0)), checkOut: new Date(new Date().setHours(17, 5, 0)), status: 'On Time' },
-  { id: 'a2', userId: '3', userName: 'Bob Williams', checkIn: new Date(new Date().setHours(9, 15, 0)), checkOut: new Date(new Date().setHours(17, 30, 0)), status: 'Late' },
-  { id: 'a3', userId: '4', userName: 'Charlie Brown', checkIn: new Date(new Date().setHours(8, 45, 0)), checkOut: null, status: 'On Time' },
-  { id: 'a4', userId: '5', userName: 'Diana Prince', checkIn: new Date(new Date(new Date().setDate(new Date().getDate() -1)).setHours(9, 0, 0)), checkOut: new Date(new Date(new Date().setDate(new Date().getDate() -1)).setHours(17, 0, 0)), status: 'On Time' },
+  { id: 'a1', userId: '2', userName: 'Alice Johnson', checkIn: new Date(new Date().setHours(8, 55, 0)), checkOut: new Date(new Date().setHours(17, 5, 0)), shift: 'Pagi 1', status: 'On Time' },
+  { id: 'a2', userId: '3', userName: 'Bob Williams', checkIn: new Date(new Date().setHours(9, 15, 0)), checkOut: new Date(new Date().setHours(17, 30, 0)), shift: 'Pagi 2', status: 'Late' },
+  { id: 'a3', userId: '4', userName: 'Charlie Brown', checkIn: new Date(new Date().setHours(8, 45, 0)), checkOut: null, shift: 'Pagi 1', status: 'On Time' },
+  { id: 'a4', userId: '5', userName: 'Diana Prince', checkIn: new Date(new Date(new Date().setDate(new Date().getDate() -1)).setHours(9, 0, 0)), checkOut: new Date(new Date(new Date().setDate(new Date().getDate() -1)).setHours(17, 0, 0)), shift: 'Pagi 2', status: 'On Time' },
 ];
 
 export const currentUser = users[1]; // Default to employee for now

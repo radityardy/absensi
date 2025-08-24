@@ -41,5 +41,6 @@ export type AttendanceLog = {
   userName: string;
   checkIn: Date;
   checkOut: Date | null;
+  shift: 'Pagi 1' | 'Pagi 2' | 'Middle' | 'Siang' | 'Malam' | 'Off';
   status: 'On Time' | 'Late' | 'Absent';
 };
