@@ -6,7 +6,26 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { Download, Calendar as CalendarIcon, Search } from 'lucide-react';
-import { attendanceLogs } from '@/lib/data';
+import { attendanceLogs, shiftSchedules } from '@/lib/data';
+import type { AttendanceLog, Shift } from '@/lib/types';
+
+const getStatus = (checkIn: Date, shift: Shift): 'On Time' | 'Late' | 'Absent' => {
+    const schedule = shiftSchedules[shift];
+    if (!schedule) {
+        return 'Absent'; // Or handle as per logic for Off/Unassigned shifts
+    }
+
+    const checkInTime = new Date(checkIn);
+    const shiftStartTime = new Date(checkIn);
+    shiftStartTime.setHours(schedule.start.hour, schedule.start.minute, 0, 0);
+
+    return checkInTime <= shiftStartTime ? 'On Time' : 'Late';
+};
+
+const processedAttendanceLogs: AttendanceLog[] = attendanceLogs.map(log => ({
+    ...log,
+    status: getStatus(log.checkIn, log.shift)
+}));
 
 export default function AdminAttendancePage() {
   return (
@@ -53,7 +72,7 @@ export default function AdminAttendancePage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {attendanceLogs.map(log => (
+            {processedAttendanceLogs.map(log => (
               <TableRow key={log.id}>
                 <TableCell>{log.userName}</TableCell>
                 <TableCell>{log.checkIn.toLocaleDateString()}</TableCell>

@@ -1,4 +1,4 @@
-import type { User, Schedule, LeaveRequest, SwapRequest, AttendanceLog } from './types';
+import type { User, Schedule, LeaveRequest, SwapRequest, AttendanceLog, Shift } from './types';
 
 export const users: User[] = [
   { id: '1', name: 'Admin User', email: 'admin@example.com', role: 'admin', avatarUrl: 'https://placehold.co/100x100.png', position: 'System Admin' },
@@ -27,12 +27,25 @@ export const swapRequests: SwapRequest[] = [
   { id: 'sw2', requestingUserId: '4', requestingUserName: 'Charlie Brown', requestedUserId: '5', requestedUserName: 'Diana Prince', requestingUserShift: { date: new Date(2024, 7, 12), shift: 'Night' }, requestedUserShift: { date: new Date(2024, 7, 12), shift: 'Morning' }, status: 'Approved' },
 ];
 
-export const attendanceLogs: AttendanceLog[] = [
-  { id: 'a1', userId: '2', userName: 'Alice Johnson', checkIn: new Date(new Date().setHours(8, 55, 0)), checkOut: new Date(new Date().setHours(17, 5, 0)), shift: 'Pagi 1', status: 'On Time' },
-  { id: 'a2', userId: '3', userName: 'Bob Williams', checkIn: new Date(new Date().setHours(9, 15, 0)), checkOut: new Date(new Date().setHours(17, 30, 0)), shift: 'Pagi 2', status: 'Late' },
-  { id: 'a3', userId: '4', userName: 'Charlie Brown', checkIn: new Date(new Date().setHours(8, 45, 0)), checkOut: null, shift: 'Pagi 1', status: 'On Time' },
-  { id: 'a4', userId: '5', userName: 'Diana Prince', checkIn: new Date(new Date(new Date().setDate(new Date().getDate() -1)).setHours(9, 0, 0)), checkOut: new Date(new Date(new Date().setDate(new Date().getDate() -1)).setHours(17, 0, 0)), shift: 'Pagi 2', status: 'On Time' },
+export const attendanceLogs: Omit<AttendanceLog, 'status'>[] = [
+  { id: 'a1', userId: '2', userName: 'Alice Johnson', checkIn: new Date(new Date().setHours(7, 5, 0)), checkOut: new Date(new Date().setHours(16, 5, 0)), shift: 'Pagi 1' },
+  { id: 'a2', userId: '3', userName: 'Bob Williams', checkIn: new Date(new Date().setHours(7, 15, 0)), checkOut: new Date(new Date().setHours(16, 30, 0)), shift: 'Pagi 2' },
+  { id: 'a3', userId: '4', userName: 'Charlie Brown', checkIn: new Date(new Date().setHours(8, 45, 0)), checkOut: null, shift: 'Middle' },
+  { id: 'a4', userId: '5', userName: 'Diana Prince', checkIn: new Date(new Date(new Date().setDate(new Date().getDate() -1)).setHours(13, 0, 0)), checkOut: new Date(new Date(new Date().setDate(new Date().getDate() -1)).setHours(22, 0, 0)), shift: 'Siang' },
+  { id: 'a5', userId: '6', userName: 'Ethan Hunt', checkIn: new Date(new Date(new Date().setDate(new Date().getDate() -1)).setHours(22, 10, 0)), checkOut: new Date(new Date().setHours(7, 0, 0)), shift: 'Malam' },
 ];
+
+
+export const shiftSchedules: Record<Shift, { start: { hour: number, minute: number }, end: { hour: number, minute: number } } | null> = {
+  'Pagi 1': { start: { hour: 7, minute: 0 }, end: { hour: 16, minute: 0 } },
+  'Pagi 2': { start: { hour: 7, minute: 0 }, end: { hour: 16, minute: 0 } },
+  'Middle': { start: { hour: 8, minute: 30 }, end: { hour: 17, minute: 30 } },
+  'Siang': { start: { hour: 13, minute: 0 }, end: { hour: 22, minute: 0 } },
+  'Malam': { start: { hour: 22, minute: 0 }, end: { hour: 7, minute: 0 } }, // Crosses midnight
+  'Off': null,
+  'Unassigned': null,
+};
+
 
 export const currentUser = users[1]; // Default to employee for now
 export const currentAdmin = users[0];

@@ -35,12 +35,14 @@ export type SwapRequest = {
   status: 'Pending' | 'Approved' | 'Rejected';
 };
 
+export type Shift = 'Pagi 1' | 'Pagi 2' | 'Middle' | 'Siang' | 'Malam' | 'Off' | 'Unassigned';
+
 export type AttendanceLog = {
   id: string;
   userId: string;
   userName: string;
   checkIn: Date;
   checkOut: Date | null;
-  shift: 'Pagi 1' | 'Pagi 2' | 'Middle' | 'Siang' | 'Malam' | 'Off';
+  shift: Shift;
   status: 'On Time' | 'Late' | 'Absent';
 };
