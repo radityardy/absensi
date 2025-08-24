@@ -1,0 +1,45 @@
+export type User = {
+  id: string;
+  name: string;
+  email: string;
+  role: 'admin' | 'employee';
+  avatarUrl: string;
+  position: string;
+};
+
+export type Schedule = {
+  id: string;
+  userId: string;
+  date: Date;
+  shift: 'Morning' | 'Afternoon' | 'Night' | 'Off';
+};
+
+export type LeaveRequest = {
+  id: string;
+  userId: string;
+  userName: string;
+  startDate: Date;
+  endDate: Date;
+  reason: string;
+  status: 'Pending' | 'Approved' | 'Rejected';
+};
+
+export type SwapRequest = {
+  id: string;
+  requestingUserId: string;
+  requestingUserName: string;
+  requestedUserId: string;
+  requestedUserName: string;
+  requestingUserShift: { date: Date, shift: Schedule['shift'] };
+  requestedUserShift: { date: Date, shift: Schedule['shift'] };
+  status: 'Pending' | 'Approved' | 'Rejected';
+};
+
+export type AttendanceLog = {
+  id: string;
+  userId: string;
+  userName: string;
+  checkIn: Date;
+  checkOut: Date | null;
+  status: 'On Time' | 'Late' | 'Absent';
+};
