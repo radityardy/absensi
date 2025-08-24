@@ -22,7 +22,6 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
-    DialogTrigger,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -111,6 +110,17 @@ export default function AdminEmployeesPage() {
     const handleRoleChange = (value: 'admin' | 'employee') => {
         setFormData(prev => ({...prev, role: value}));
     }
+
+    const handleDelete = (userId: string) => {
+        const userToDelete = employeeUsers.find(user => user.id === userId);
+        if (userToDelete) {
+            setEmployeeUsers(prevUsers => prevUsers.filter(user => user.id !== userId));
+            toast({
+                title: 'Employee Deleted',
+                description: `${userToDelete.name} has been successfully deleted.`,
+            });
+        }
+    };
 
   return (
     <Card>
@@ -201,7 +211,7 @@ export default function AdminEmployeesPage() {
                       <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
                         <DropdownMenuItem onClick={() => handleOpenDialog(user)}>Edit</DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10">Delete</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleDelete(user.id)} className="text-destructive focus:text-destructive focus:bg-destructive/10">Delete</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                 </TableCell>
