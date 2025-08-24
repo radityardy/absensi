@@ -30,12 +30,12 @@ export type SwapRequest = {
   requestingUserName: string;
   requestedUserId: string;
   requestedUserName: string;
-  requestingUserShift: { date: Date, shift: Schedule['shift'] };
-  requestedUserShift: { date: Date, shift: Schedule['shift'] };
+  requestingUserShift: { date: Date; shift: Shift };
+  requestedUserShift: { date: Date; shift: Shift };
   status: 'Pending' | 'Approved' | 'Rejected';
 };
 
-export type Shift = 'Pagi 1' | 'Pagi 2' | 'Middle' | 'Siang' | 'Malam' | 'Off' | 'Unassigned';
+export type Shift = 'Pagi 1' | 'Pagi 2' | 'Middle' | 'Siang' | 'Malam' | 'Off' | 'Unassigned' | 'Cuti';
 
 export type AttendanceLog = {
   id: string;

@@ -1,19 +1,19 @@
 'use client';
 
 import * as React from 'react';
-import { addDays, format, startOfWeek, subDays } from 'date-fns';
+import { addDays, format, startOfWeek, subDays, eachDayOfInterval } from 'date-fns';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { users } from '@/lib/data';
+import { users, leaveRequests as initialLeaveRequests } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
+import type { Shift } from '@/lib/types';
 
-type Shift = 'Pagi 1' | 'Pagi 2' | 'Middle' | 'Siang' | 'Malam' | 'Off' | 'Unassigned';
 type Jobdesk = 'WA' | 'Email';
 
-const allShifts: Shift[] = ['Unassigned', 'Pagi 1', 'Pagi 2', 'Middle', 'Siang', 'Malam', 'Off'];
+const allShifts: Shift[] = ['Unassigned', 'Pagi 1', 'Pagi 2', 'Middle', 'Siang', 'Malam', 'Off', 'Cuti'];
 const jobdesks: Jobdesk[] = ['WA', 'Email'];
 const employeeUsers = users.filter(u => u.role === 'employee');
 
@@ -28,10 +28,50 @@ interface ScheduleData {
     };
 }
 
+// This is a simplified in-memory store. In a real app, you'd use a state manager like Zustand or Redux.
+const scheduleStore: {
+  data: ScheduleData;
+  listeners: Set<() => void>;
+  update: (updater: (prev: ScheduleData) => ScheduleData) => void;
+  subscribe: (listener: () => void) => () => void;
+} = {
+  data: {},
+  listeners: new Set(),
+  update(updater) {
+    this.data = updater(this.data);
+    this.listeners.forEach((l) => l());
+  },
+  subscribe(listener) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  },
+};
+
+// Pre-fill schedule with approved leave
+initialLeaveRequests.forEach(req => {
+    if (req.status === 'Approved') {
+        const dates = eachDayOfInterval({ start: req.startDate, end: req.endDate });
+        dates.forEach(date => {
+            const key = `${req.userId}-${format(date, 'yyyy-MM-dd')}`;
+            scheduleStore.data[key] = { shift: 'Cuti', jobdesk: undefined };
+        });
+    }
+});
+
+
+export { scheduleStore };
+
 export default function AdminSchedulesPage() {
   const [weekStartDate, setWeekStartDate] = React.useState(startOfWeek(new Date(), { weekStartsOn: 1 }));
-  const [scheduleData, setScheduleData] = React.useState<ScheduleData>({});
+  const [scheduleData, setScheduleData] = React.useState<ScheduleData>(scheduleStore.data);
   const { toast } = useToast();
+
+  React.useEffect(() => {
+    const unsubscribe = scheduleStore.subscribe(() => {
+      setScheduleData(scheduleStore.data);
+    });
+    return unsubscribe;
+  }, []);
   
   const weekDates = getWeekDays(weekStartDate);
 
@@ -56,71 +96,81 @@ export default function AdminSchedulesPage() {
 
   const handleShiftChange = (userId: string, date: Date, newShift: Shift) => {
     const key = `${userId}-${format(date, 'yyyy-MM-dd')}`;
-    const newScheduleData = { ...scheduleData };
-
-    const assignedShiftsOnDay = getAssignedShiftsForDay(date);
-    const assignedJobdesks = assignedShiftsOnDay
-        .filter(s => ['Pagi 1', 'Pagi 2', 'Middle'].includes(s.shift) && s.jobdesk)
-        .map(s => s.jobdesk);
-
-    if (newShift !== 'Unassigned' && newShift !== 'Off') {
-        const isShiftTaken = assignedShiftsOnDay.some(s => s.shift === newShift);
-        if (isShiftTaken) {
+    
+    scheduleStore.update(prev => {
+        const newScheduleData = { ...prev };
+        
+        const assignedShiftsOnDay = getAssignedShiftsForDay(date);
+        
+        // Prevent changing from Cuti
+        if (newScheduleData[key]?.shift === 'Cuti') {
             toast({
                 variant: 'destructive',
-                title: 'Shift Already Taken',
-                description: `The "${newShift}" shift is already assigned to another employee on this day.`,
+                title: 'Tidak Dapat Diubah',
+                description: 'Jadwal cuti tidak dapat diubah dari halaman ini.',
             });
-            return;
+            return prev;
         }
-    }
 
-    const isPagi1Taken = assignedShiftsOnDay.some(s => s.shift === 'Pagi 1');
-    const isPagi2Taken = assignedShiftsOnDay.some(s => s.shift === 'Pagi 2');
+        const assignedJobdesks = assignedShiftsOnDay
+            .filter(s => ['Pagi 1', 'Pagi 2', 'Middle'].includes(s.shift) && s.jobdesk)
+            .map(s => s.jobdesk);
 
-    let newJobdesk: Jobdesk | undefined = undefined;
-    const needsJobdesk = (newShift === 'Pagi 1' || newShift === 'Pagi 2') || (newShift === 'Middle' && (!isPagi1Taken || !isPagi2Taken));
-
-    if (needsJobdesk) {
-        if (assignedJobdesks.includes('WA')) {
-            newJobdesk = 'Email';
-        } else if (assignedJobdesks.includes('Email')) {
-            newJobdesk = 'WA';
-        } else {
-            newJobdesk = 'WA';
-        }
-    }
-
-    newScheduleData[key] = { shift: newShift, jobdesk: newJobdesk };
-
-    // Auto-fill logic
-    const isMonday = date.getDay() === 1;
-    const isAutoFillShift = ['Middle', 'Siang', 'Malam'].includes(newShift);
-
-    if (isMonday && isAutoFillShift) {
-        for (let i = 1; i < 7; i++) {
-            const nextDay = addDays(date, i);
-            const nextDayKey = `${userId}-${format(nextDay, 'yyyy-MM-dd')}`;
-            const dayOfWeek = nextDay.getDay();
-
-            // Tuesday to Friday
-            if (dayOfWeek >= 2 && dayOfWeek <= 5) {
-                newScheduleData[nextDayKey] = { shift: newShift, jobdesk: undefined };
-            }
-            // Saturday and Sunday
-            else if (dayOfWeek === 6 || dayOfWeek === 0) {
-                 newScheduleData[nextDayKey] = { shift: 'Off', jobdesk: undefined };
+        if (newShift !== 'Unassigned' && newShift !== 'Off' && newShift !== 'Cuti') {
+            const isShiftTaken = assignedShiftsOnDay.some(s => s.shift === newShift);
+            if (isShiftTaken) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Shift Sudah Diambil',
+                    description: `Shift "${newShift}" sudah ditugaskan kepada karyawan lain pada hari ini.`,
+                });
+                return prev;
             }
         }
-    }
 
-    setScheduleData(newScheduleData);
+        const isPagi1Taken = assignedShiftsOnDay.some(s => s.shift === 'Pagi 1');
+        const isPagi2Taken = assignedShiftsOnDay.some(s => s.shift === 'Pagi 2');
+
+        let newJobdesk: Jobdesk | undefined = undefined;
+        const needsJobdesk = (newShift === 'Pagi 1' || newShift === 'Pagi 2') || (newShift === 'Middle' && (!isPagi1Taken || !isPagi2Taken));
+
+        if (needsJobdesk) {
+            if (assignedJobdesks.includes('WA')) {
+                newJobdesk = 'Email';
+            } else if (assignedJobdesks.includes('Email')) {
+                newJobdesk = 'WA';
+            } else {
+                newJobdesk = 'WA';
+            }
+        }
+
+        newScheduleData[key] = { shift: newShift, jobdesk: newJobdesk };
+
+        // Auto-fill logic
+        const isMonday = date.getDay() === 1;
+        const isAutoFillShift = ['Middle', 'Siang', 'Malam'].includes(newShift);
+
+        if (isMonday && isAutoFillShift) {
+            for (let i = 1; i < 7; i++) {
+                const nextDay = addDays(date, i);
+                const nextDayKey = `${userId}-${format(nextDay, 'yyyy-MM-dd')}`;
+                const dayOfWeek = nextDay.getDay();
+
+                if (dayOfWeek >= 2 && dayOfWeek <= 5) {
+                    newScheduleData[nextDayKey] = { shift: newShift, jobdesk: undefined };
+                } else if (dayOfWeek === 6 || dayOfWeek === 0) {
+                     newScheduleData[nextDayKey] = { shift: 'Off', jobdesk: undefined };
+                }
+            }
+        }
+        return newScheduleData;
+    });
 }
 
 
   const handleJobdeskChange = (userId: string, date: Date, jobdesk: Jobdesk) => {
       const key = `${userId}-${format(date, 'yyyy-MM-dd')}`;
-      setScheduleData(prev => ({
+      scheduleStore.update(prev => ({
           ...prev,
           [key]: {
               ...prev[key],
@@ -175,7 +225,8 @@ export default function AdminSchedulesPage() {
                     const isPagi1Taken = assignedShiftsOnDay.some(s => s.shift === 'Pagi 1');
                     const isPagi2Taken = assignedShiftsOnDay.some(s => s.shift === 'Pagi 2');
                     
-                    const showJobdesk = (currentShift === 'Pagi 1' || currentShift === 'Pagi 2') || (currentShift === 'Middle' && (!isPagi1Taken || !isPagi2Taken));
+                    const showJobdesk = (currentShift === 'Pagi 1' || currentShift === 'Pagi 2') || (currentShift === 'Middle' && !isPagi1Taken && !isPagi2Taken);
+                    const isLeave = currentShift === 'Cuti';
 
                     return (
                       <TableCell key={date.toISOString()} className="text-center">
@@ -183,13 +234,13 @@ export default function AdminSchedulesPage() {
                            <Select 
                               value={currentShift} 
                               onValueChange={(newShift: Shift) => handleShiftChange(user.id, date, newShift)}
+                              disabled={isLeave}
                            >
-                              <SelectTrigger>
+                              <SelectTrigger className={isLeave ? "bg-accent text-accent-foreground border-dashed" : ""}>
                                   <SelectValue placeholder="Unassigned" />
                               </SelectTrigger>
                               <SelectContent>
                                 {allShifts.map(shift => {
-                                  // Disable shift if it's already taken by another user on the same day
                                   const isTaken = assignedShiftsOnDay.some(s => s.shift === shift && shift !== 'Unassigned' && shift !== 'Off');
                                   const isDisabled = isTaken && currentShift !== shift;
 
