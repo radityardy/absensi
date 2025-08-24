@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import * as React from 'react';
@@ -57,50 +55,68 @@ export default function AdminSchedulesPage() {
   };
 
   const handleShiftChange = (userId: string, date: Date, newShift: Shift) => {
-      const key = `${userId}-${format(date, 'yyyy-MM-dd')}`;
-      
-      const assignedShiftsOnDay = getAssignedShiftsForDay(date);
-      const assignedJobdesks = assignedShiftsOnDay
-          .filter(s => ['Pagi 1', 'Pagi 2', 'Middle'].includes(s.shift) && s.jobdesk)
-          .map(s => s.jobdesk);
+    const key = `${userId}-${format(date, 'yyyy-MM-dd')}`;
+    const newScheduleData = { ...scheduleData };
 
-      // Check if the shift is already taken by another user on the same day
-      if (newShift !== 'Unassigned' && newShift !== 'Off') {
-          const isShiftTaken = assignedShiftsOnDay.some(s => s.shift === newShift);
-          if (isShiftTaken) {
-              toast({
-                  variant: 'destructive',
-                  title: 'Shift Already Taken',
-                  description: `The "${newShift}" shift is already assigned to another employee on this day.`,
-              });
-              return; // Prevent state update
-          }
-      }
+    const assignedShiftsOnDay = getAssignedShiftsForDay(date);
+    const assignedJobdesks = assignedShiftsOnDay
+        .filter(s => ['Pagi 1', 'Pagi 2', 'Middle'].includes(s.shift) && s.jobdesk)
+        .map(s => s.jobdesk);
 
-      const isPagi1Taken = assignedShiftsOnDay.some(s => s.shift === 'Pagi 1');
-      const isPagi2Taken = assignedShiftsOnDay.some(s => s.shift === 'Pagi 2');
-      
-      let newJobdesk: Jobdesk | undefined = undefined;
-      const needsJobdesk = (newShift === 'Pagi 1' || newShift === 'Pagi 2') || (newShift === 'Middle' && (!isPagi1Taken || !isPagi2Taken));
+    if (newShift !== 'Unassigned' && newShift !== 'Off') {
+        const isShiftTaken = assignedShiftsOnDay.some(s => s.shift === newShift);
+        if (isShiftTaken) {
+            toast({
+                variant: 'destructive',
+                title: 'Shift Already Taken',
+                description: `The "${newShift}" shift is already assigned to another employee on this day.`,
+            });
+            return;
+        }
+    }
 
-      if (needsJobdesk) {
-          if (assignedJobdesks.includes('WA')) {
-              newJobdesk = 'Email';
-          } else if (assignedJobdesks.includes('Email')) {
-              newJobdesk = 'WA';
-          } else {
-              newJobdesk = 'WA'; // Default to WA if none are assigned
-          }
-      }
-      
-      setScheduleData(prev => ({
-          ...prev,
-          [key]: {
-              shift: newShift,
-              jobdesk: newJobdesk
-          }
-      }));
-  }
+    const isPagi1Taken = assignedShiftsOnDay.some(s => s.shift === 'Pagi 1');
+    const isPagi2Taken = assignedShiftsOnDay.some(s => s.shift === 'Pagi 2');
+
+    let newJobdesk: Jobdesk | undefined = undefined;
+    const needsJobdesk = (newShift === 'Pagi 1' || newShift === 'Pagi 2') || (newShift === 'Middle' && (!isPagi1Taken || !isPagi2Taken));
+
+    if (needsJobdesk) {
+        if (assignedJobdesks.includes('WA')) {
+            newJobdesk = 'Email';
+        } else if (assignedJobdesks.includes('Email')) {
+            newJobdesk = 'WA';
+        } else {
+            newJobdesk = 'WA';
+        }
+    }
+
+    newScheduleData[key] = { shift: newShift, jobdesk: newJobdesk };
+
+    // Auto-fill logic
+    const isMonday = date.getDay() === 1;
+    const isAutoFillShift = ['Middle', 'Siang', 'Malam'].includes(newShift);
+
+    if (isMonday && isAutoFillShift) {
+        for (let i = 1; i < 7; i++) {
+            const nextDay = addDays(date, i);
+            const nextDayKey = `${userId}-${format(nextDay, 'yyyy-MM-dd')}`;
+            const dayOfWeek = nextDay.getDay();
+
+            // Tuesday to Friday
+            if (dayOfWeek >= 2 && dayOfWeek <= 5) {
+                newScheduleData[nextDayKey] = { shift: newShift, jobdesk: undefined };
+            }
+            // Saturday and Sunday
+            else if (dayOfWeek === 6 || dayOfWeek === 0) {
+                 newScheduleData[nextDayKey] = { shift: 'Off', jobdesk: undefined };
+            }
+        }
+    }
+
+    setScheduleData(newScheduleData);
+}
+
 
   const handleJobdeskChange = (userId: string, date: Date, jobdesk: Jobdesk) => {
       const key = `${userId}-${format(date, 'yyyy-MM-dd')}`;
@@ -173,9 +189,12 @@ export default function AdminSchedulesPage() {
                               </SelectTrigger>
                               <SelectContent>
                                 {allShifts.map(shift => {
+                                  // Disable shift if it's already taken by another user on the same day
                                   const isTaken = assignedShiftsOnDay.some(s => s.shift === shift && shift !== 'Unassigned' && shift !== 'Off');
+                                  const isDisabled = isTaken && currentShift !== shift;
+
                                   return (
-                                    <SelectItem key={shift} value={shift} disabled={isTaken && currentShift !== shift}>
+                                    <SelectItem key={shift} value={shift} disabled={isDisabled}>
                                       {shift}
                                     </SelectItem>
                                   )
