@@ -5,16 +5,18 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Clock, Fingerprint, LogIn, LogOut, History } from 'lucide-react';
+import { Clock, Fingerprint, LogIn, LogOut, History, Briefcase, Calendar } from 'lucide-react';
 import { currentUser, leaveRequests, swapRequests, attendanceLogs } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import type { LeaveRequest, SwapRequest } from '@/lib/types';
+import { format } from 'date-fns';
 
 
 export default function EmployeeDashboard() {
   const [isCheckedIn, setIsCheckedIn] = useState(true);
   const [currentTime, setCurrentTime] = useState('');
+  const [currentDate, setCurrentDate] = useState('');
   const [isShiftOver, setIsShiftOver] = useState(false);
   const { toast } = useToast();
 
@@ -44,7 +46,8 @@ export default function EmployeeDashboard() {
     
     const timer = setInterval(() => {
       const now = new Date();
-      setCurrentTime(now.toLocaleTimeString());
+      setCurrentTime(now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }));
+      setCurrentDate(format(now, 'EEEE, MMMM d, yyyy'));
 
       const shiftEndTime = new Date();
       shiftEndTime.setHours(17, 0, 0, 0); // 5:00 PM
@@ -144,10 +147,24 @@ export default function EmployeeDashboard() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Clock /> Today's Schedule</CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">Morning Shift</div>
-            <div className="text-muted-foreground">09:00 AM - 05:00 PM</div>
-            {currentTime && <div className="text-lg font-mono mt-2 text-primary">{currentTime}</div>}
+          <CardContent className="space-y-4">
+            <div>
+              <div className="text-2xl font-bold">Morning Shift</div>
+              <div className="text-muted-foreground">09:00 AM - 05:00 PM</div>
+              <div className="flex items-center gap-2 text-muted-foreground mt-2">
+                <Briefcase className="h-4 w-4" />
+                <span className="text-sm">Jobdesk: Handle WA/Email</span>
+              </div>
+            </div>
+             {currentTime && (
+                <div className="p-3 bg-accent/50 rounded-lg text-center">
+                    <div className="font-mono text-2xl font-bold text-primary">{currentTime}</div>
+                    <div className="text-xs text-muted-foreground flex items-center justify-center gap-2 mt-1">
+                        <Calendar className="h-4 w-4" />
+                        <span>{currentDate}</span>
+                    </div>
+                </div>
+             )}
           </CardContent>
         </Card>
         <Card>
