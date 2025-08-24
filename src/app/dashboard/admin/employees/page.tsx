@@ -34,39 +34,83 @@ const initialUsers = users.filter(u => u.role !== 'admin');
 export default function AdminEmployeesPage() {
     const [employeeUsers, setEmployeeUsers] = React.useState<User[]>(initialUsers);
     const [isDialogOpen, setIsDialogOpen] = React.useState(false);
-    const [newEmployee, setNewEmployee] = React.useState({ name: '', email: '', role: 'employee' as 'employee' | 'admin', password: '' });
+    const [editingUser, setEditingUser] = React.useState<User | null>(null);
+    const [formData, setFormData] = React.useState({ id: '', name: '', email: '', role: 'employee' as 'employee' | 'admin', password: '' });
     const { toast } = useToast();
+    
+    React.useEffect(() => {
+        if (editingUser) {
+            setFormData({
+                id: editingUser.id,
+                name: editingUser.name,
+                email: editingUser.email,
+                role: editingUser.role,
+                password: '' // Password should not be pre-filled for security
+            });
+        } else {
+             setFormData({ id: '', name: '', email: '', role: 'employee', password: '' });
+        }
+    }, [editingUser]);
 
-    const handleAddEmployee = () => {
-        if (!newEmployee.name || !newEmployee.email || !newEmployee.password || !newEmployee.role) {
+
+    const handleOpenDialog = (user: User | null) => {
+        setEditingUser(user);
+        setIsDialogOpen(true);
+    };
+
+    const handleSaveChanges = () => {
+        if (!formData.name || !formData.email || (editingUser === null && !formData.password) || !formData.role) {
             toast({
                 variant: 'destructive',
-                title: 'Failed to Add Employee',
-                description: 'All fields are required.',
+                title: 'Failed to Save',
+                description: 'All fields (except password when editing) are required.',
             });
             return;
         }
 
-        const newUser: User = {
-            id: `u${users.length + employeeUsers.length + 1}`,
-            name: newEmployee.name,
-            email: newEmployee.email,
-            role: newEmployee.role,
-            avatarUrl: `https://placehold.co/100x100.png`,
-            position: '', // Position is no longer needed
-        };
-
-        setEmployeeUsers(prevUsers => [...prevUsers, newUser]);
-
-        toast({
-            title: 'Employee Added',
-            description: `${newEmployee.name} has been successfully added.`,
-        });
+        if (editingUser) {
+            // Edit existing user
+            setEmployeeUsers(prevUsers => 
+                prevUsers.map(user => 
+                    user.id === editingUser.id 
+                    ? { ...user, name: formData.name, email: formData.email, role: formData.role } 
+                    : user
+                )
+            );
+            toast({
+                title: 'Employee Updated',
+                description: `${formData.name} has been successfully updated.`,
+            });
+        } else {
+            // Add new user
+            const newUser: User = {
+                id: `u${Date.now()}`,
+                name: formData.name,
+                email: formData.email,
+                role: formData.role,
+                avatarUrl: `https://placehold.co/100x100.png`,
+                position: '',
+            };
+            setEmployeeUsers(prevUsers => [...prevUsers, newUser]);
+            toast({
+                title: 'Employee Added',
+                description: `${formData.name} has been successfully added.`,
+            });
+        }
 
         // Reset form and close dialog
-        setNewEmployee({ name: '', email: '', role: 'employee', password: '' });
         setIsDialogOpen(false);
+        setEditingUser(null);
     };
+    
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const { id, value } = e.target;
+        setFormData(prev => ({...prev, [id]: value}));
+    }
+    
+    const handleRoleChange = (value: 'admin' | 'employee') => {
+        setFormData(prev => ({...prev, role: value}));
+    }
 
   return (
     <Card>
@@ -76,58 +120,59 @@ export default function AdminEmployeesPage() {
                 <CardTitle>Employee Management</CardTitle>
                 <CardDescription>Add, view, and manage your employees.</CardDescription>
             </div>
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                <DialogTrigger asChild>
-                    <Button>
-                        <UserPlus className="mr-2 h-4 w-4" /> Add Employee
-                    </Button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-[425px]">
-                    <DialogHeader>
-                        <DialogTitle>Add New Employee</DialogTitle>
-                        <DialogDescription>
-                            Fill in the details below to add a new employee. Click save when you're done.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="grid gap-4 py-4">
-                        <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="name" className="text-right">Name</Label>
-                            <Input id="name" value={newEmployee.name} onChange={(e) => setNewEmployee({...newEmployee, name: e.target.value})} className="col-span-3" />
-                        </div>
-                        <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="email" className="text-right">Email</Label>
-                            <Input id="email" type="email" value={newEmployee.email} onChange={(e) => setNewEmployee({...newEmployee, email: e.target.value})} className="col-span-3" />
-                        </div>
-                         <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="role" className="text-right">Role</Label>
-                            <Select value={newEmployee.role} onValueChange={(value: 'admin' | 'employee') => setNewEmployee({...newEmployee, role: value})}>
-                                <SelectTrigger className="col-span-3">
-                                    <SelectValue placeholder="Select role" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="employee">Employee</SelectItem>
-                                    <SelectItem value="admin">Admin</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="password" className="text-right">Password</Label>
-                            <Input id="password" type="password" value={newEmployee.password} onChange={(e) => setNewEmployee({...newEmployee, password: e.target.value})} className="col-span-3" />
-                        </div>
-                    </div>
-                    <DialogFooter>
-                        <Button type="button" onClick={handleAddEmployee}>Save Changes</Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <Button onClick={() => handleOpenDialog(null)}>
+                <UserPlus className="mr-2 h-4 w-4" /> Add Employee
+            </Button>
         </div>
       </CardHeader>
       <CardContent>
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogContent className="sm:max-w-[425px]">
+                <DialogHeader>
+                    <DialogTitle>{editingUser ? 'Edit Employee' : 'Add New Employee'}</DialogTitle>
+                    <DialogDescription>
+                        {editingUser ? "Update the employee's details below." : "Fill in the details below to add a new employee."}
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                    <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="name" className="text-right">Name</Label>
+                        <Input id="name" value={formData.name} onChange={handleInputChange} className="col-span-3" />
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="email" className="text-right">Email</Label>
+                        <Input id="email" type="email" value={formData.email} onChange={handleInputChange} className="col-span-3" />
+                    </div>
+                     <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="role" className="text-right">Role</Label>
+                        <Select value={formData.role} onValueChange={handleRoleChange}>
+                            <SelectTrigger className="col-span-3">
+                                <SelectValue placeholder="Select role" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="employee">Employee</SelectItem>
+                                <SelectItem value="admin">Admin</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="password" className="text-right">Password</Label>
+                        <Input id="password" type="password" value={formData.password} onChange={handleInputChange} className="col-span-3" placeholder={editingUser ? "Leave blank to keep current" : ""}/>
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button type="button" onClick={() => setIsDialogOpen(false)} variant="outline">Cancel</Button>
+                    <Button type="button" onClick={handleSaveChanges}>Save Changes</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Employee</TableHead>
               <TableHead>Email</TableHead>
+              <TableHead>Role</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -144,6 +189,7 @@ export default function AdminEmployeesPage() {
                   </div>
                 </TableCell>
                 <TableCell>{user.email}</TableCell>
+                <TableCell className="capitalize">{user.role}</TableCell>
                 <TableCell className="text-right">
                    <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -154,7 +200,7 @@ export default function AdminEmployeesPage() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuItem>Edit</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleOpenDialog(user)}>Edit</DropdownMenuItem>
                         <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10">Delete</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
