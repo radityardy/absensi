@@ -23,6 +23,17 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog"
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useToast } from '@/hooks/use-toast';
@@ -33,6 +44,8 @@ const initialUsers = users.filter(u => u.role !== 'admin');
 export default function AdminEmployeesPage() {
     const [employeeUsers, setEmployeeUsers] = React.useState<User[]>(initialUsers);
     const [isDialogOpen, setIsDialogOpen] = React.useState(false);
+    const [isDeleteAlertOpen, setIsDeleteAlertOpen] = React.useState(false);
+    const [userToDelete, setUserToDelete] = React.useState<User | null>(null);
     const [editingUser, setEditingUser] = React.useState<User | null>(null);
     const [formData, setFormData] = React.useState({ id: '', name: '', email: '', role: 'employee' as 'employee' | 'admin', password: '' });
     const { toast } = useToast();
@@ -72,7 +85,7 @@ export default function AdminEmployeesPage() {
             setEmployeeUsers(prevUsers => 
                 prevUsers.map(user => 
                     user.id === editingUser.id 
-                    ? { ...user, name: formData.name, email: formData.email, role: formData.role } 
+                    ? { ...user, name: formData.name, email: formData.email, role: formData.role as 'admin' | 'employee' } 
                     : user
                 )
             );
@@ -86,7 +99,7 @@ export default function AdminEmployeesPage() {
                 id: `u${Date.now()}`,
                 name: formData.name,
                 email: formData.email,
-                role: formData.role,
+                role: formData.role as 'admin' | 'employee',
                 avatarUrl: `https://placehold.co/100x100.png`,
                 position: '',
             };
@@ -111,16 +124,22 @@ export default function AdminEmployeesPage() {
         setFormData(prev => ({...prev, role: value}));
     }
 
-    const handleDelete = (userId: string) => {
-        const userToDelete = employeeUsers.find(user => user.id === userId);
+    const confirmDelete = () => {
         if (userToDelete) {
-            setEmployeeUsers(prevUsers => prevUsers.filter(user => user.id !== userId));
+            setEmployeeUsers(prevUsers => prevUsers.filter(user => user.id !== userToDelete.id));
             toast({
                 title: 'Employee Deleted',
                 description: `${userToDelete.name} has been successfully deleted.`,
             });
+            setIsDeleteAlertOpen(false);
+            setUserToDelete(null);
         }
     };
+    
+    const openDeleteDialog = (user: User) => {
+        setUserToDelete(user);
+        setIsDeleteAlertOpen(true);
+    }
 
   return (
     <Card>
@@ -177,6 +196,22 @@ export default function AdminEmployeesPage() {
             </DialogContent>
         </Dialog>
 
+        <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This action cannot be undone. This will permanently delete the employee account
+                        for {userToDelete?.name}.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={confirmDelete} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+
         <Table>
           <TableHeader>
             <TableRow>
@@ -211,7 +246,7 @@ export default function AdminEmployeesPage() {
                       <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
                         <DropdownMenuItem onClick={() => handleOpenDialog(user)}>Edit</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleDelete(user.id)} className="text-destructive focus:text-destructive focus:bg-destructive/10">Delete</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => openDeleteDialog(user)} className="text-destructive focus:text-destructive focus:bg-destructive/10">Delete</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                 </TableCell>
