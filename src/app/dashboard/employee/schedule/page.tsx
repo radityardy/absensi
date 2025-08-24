@@ -6,9 +6,9 @@ import { Calendar } from '@/components/ui/calendar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { users, currentUser } from '@/lib/data';
 
-const colleaguesOnSameShift = users.filter(user => user.id !== currentUser.id && user.role === 'employee');
+const colleagues = users.filter(user => user.id !== currentUser.id && user.role === 'employee');
 
-const colleagueShifts = {
+const colleagueShifts: { [key: string]: 'Pagi' | 'Siang' | 'Malam' | 'Middle' } = {
     '3': 'Pagi', // Bob
     '4': 'Siang', // Charlie
     '5': 'Malam', // Diana
@@ -22,6 +22,20 @@ export default function EmployeeSchedulePage() {
 
     const dayOfWeek = selectedDate?.getDay() ?? -1;
     const isWorkDay = dayOfWeek > 0 && dayOfWeek < 6;
+
+    const morningShiftColleagues = colleagues.filter(c => colleagueShifts[c.id] === 'Pagi');
+    const middleShiftColleague = colleagues.find(c => colleagueShifts[c.id] === 'Middle');
+    
+    let colleaguesOnDuty = [];
+    if (isWorkDay) {
+        if (morningShiftColleagues.length === 1 && middleShiftColleague) {
+            // Jika hanya 1 di shift pagi, maka yang jaga adalah shift pagi dan middle
+            colleaguesOnDuty.push(morningShiftColleagues[0], middleShiftColleague);
+        } else {
+             colleaguesOnDuty = morningShiftColleagues;
+        }
+    }
+
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
@@ -73,13 +87,26 @@ export default function EmployeeSchedulePage() {
                             <div className="p-4 bg-accent/50 rounded-md">
                                 <p className="font-bold text-primary">Shift Pagi</p>
                                 <p className="text-muted-foreground">09:00 - 17:00</p>
+                                <p className="text-muted-foreground">
+                                    Jobdesk: {colleaguesOnDuty.length >= 1 ? 'Handle WA' : 'Handle WA/Email'}
+                                </p>
                             </div>
                         </div>
                         <div>
                             <h3 className="font-semibold text-lg mb-2">Rekan Kerja yang Bertugas</h3>
                             <div className="space-y-4">
-                                {colleaguesOnSameShift.map(colleague => {
-                                    const shift = (colleagueShifts as any)[colleague.id] || 'N/A';
+                                {colleaguesOnDuty.length > 0 ? colleaguesOnDuty.map((colleague, index) => {
+                                    const shift = colleagueShifts[colleague.id] || 'N/A';
+                                    let jobdesk = '';
+                                    if (shift === 'Pagi') {
+                                        // Jika ada 2 orang di shift pagi, jobdesk dibagi
+                                        if (colleaguesOnDuty.filter(c => colleagueShifts[c.id] === 'Pagi').length > 1) {
+                                            jobdesk = index === 0 ? '(Jobdesk: Handle Email)' : '(Jobdesk: Handle WA)';
+                                        } else {
+                                             jobdesk = '(Jobdesk: Handle WA/Email)';
+                                        }
+                                    }
+
                                     return (
                                     <div key={colleague.id} className="flex items-center gap-4 p-3 bg-accent/50 rounded-md">
                                         <Avatar>
@@ -89,12 +116,11 @@ export default function EmployeeSchedulePage() {
                                         <div>
                                             <p className="font-semibold">{colleague.name}</p>
                                             <p className="text-sm text-muted-foreground">
-                                                Shift: {shift}
-                                                {shift === 'Pagi' && ' (Jobdesk: Handle WA/Email)'}
+                                                Shift: {shift} {jobdesk}
                                             </p>
                                         </div>
                                     </div>
-                                )})}
+                                )}) : <p className="text-sm text-muted-foreground">Tidak ada rekan kerja lain di shift Anda hari ini.</p>}
                             </div>
                         </div>
                     </>
