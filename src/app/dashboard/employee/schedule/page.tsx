@@ -8,6 +8,15 @@ import { users, currentUser } from '@/lib/data';
 
 const colleaguesOnSameShift = users.filter(user => user.id !== currentUser.id && user.role === 'employee');
 
+const colleagueShifts = {
+    '3': 'Pagi', // Bob
+    '4': 'Siang', // Charlie
+    '5': 'Malam', // Diana
+    '6': 'Middle', // Ethan
+    '7': 'Pagi', // Fiona
+};
+
+
 export default function EmployeeSchedulePage() {
     const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(new Date());
 
@@ -15,39 +24,42 @@ export default function EmployeeSchedulePage() {
     const isWorkDay = dayOfWeek > 0 && dayOfWeek < 6;
 
   return (
-    <div className="grid gap-6 md:grid-cols-2">
-       <Card className="flex flex-col">
-        <CardHeader>
-          <CardTitle>Jadwal Saya</CardTitle>
-          <CardDescription>Berikut adalah jadwal kerja Anda untuk bulan ini. Klik pada tanggal untuk melihat detail.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex-1 flex justify-center items-center">
-            <Calendar
-              mode="single"
-              selected={selectedDate}
-              onSelect={setSelectedDate}
-              className="p-0"
-              classNames={{
-                month: "w-full space-y-4",
-                table: "w-full border-collapse",
-                head_row: "flex justify-around",
-                row: "flex w-full mt-2 justify-around",
-              }}
-              components={{
-                DayContent: ({ date }) => {
-                  const day = date.getDay();
-                  if (day > 0 && day < 6) {
-                    return <div className="text-xs text-primary mt-1">Pagi</div>;
-                  }
-                  if (day === 0 || day === 6){
-                    return <div className="text-xs text-muted-foreground mt-1">Libur</div>;
-                  }
-                  return null;
-                },
-              }}
-            />
-        </CardContent>
-      </Card>
+    <div className="grid gap-6 lg:grid-cols-2">
+       <div className="lg:col-span-1">
+            <Card className="flex flex-col h-full">
+                <CardHeader>
+                <CardTitle>Jadwal Saya</CardTitle>
+                <CardDescription>Berikut adalah jadwal kerja Anda untuk bulan ini. Klik pada tanggal untuk melihat detail.</CardDescription>
+                </CardHeader>
+                <CardContent className="flex-1 flex justify-center items-center">
+                    <Calendar
+                    mode="single"
+                    selected={selectedDate}
+                    onSelect={setSelectedDate}
+                    className="p-0"
+                    classNames={{
+                        month: "w-full space-y-4",
+                        table: "w-full border-collapse",
+                        head_row: "flex justify-around",
+                        row: "flex w-full mt-2 justify-around",
+                    }}
+                    components={{
+                        DayContent: ({ date }) => {
+                        const day = date.getDay();
+                        if (day > 0 && day < 6) {
+                            return <div className="text-xs text-primary mt-1">Pagi</div>;
+                        }
+                        if (day === 0 || day === 6){
+                            return <div className="text-xs text-muted-foreground mt-1">Libur</div>;
+                        }
+                        return null;
+                        },
+                    }}
+                    />
+                </CardContent>
+            </Card>
+       </div>
+       <div className="lg:col-span-1">
         {selectedDate && (
              <Card>
                 <CardHeader>
@@ -66,7 +78,9 @@ export default function EmployeeSchedulePage() {
                         <div>
                             <h3 className="font-semibold text-lg mb-2">Rekan Kerja yang Bertugas</h3>
                             <div className="space-y-4">
-                                {colleaguesOnSameShift.map(colleague => (
+                                {colleaguesOnSameShift.map(colleague => {
+                                    const shift = (colleagueShifts as any)[colleague.id] || 'N/A';
+                                    return (
                                     <div key={colleague.id} className="flex items-center gap-4 p-3 bg-accent/50 rounded-md">
                                         <Avatar>
                                             <AvatarImage src={colleague.avatarUrl} />
@@ -74,10 +88,13 @@ export default function EmployeeSchedulePage() {
                                         </Avatar>
                                         <div>
                                             <p className="font-semibold">{colleague.name}</p>
-                                            <p className="text-sm text-muted-foreground">{colleague.position}</p>
+                                            <p className="text-sm text-muted-foreground">
+                                                Shift: {shift}
+                                                {shift === 'Pagi' && ' (Jobdesk: Handle WA/Email)'}
+                                            </p>
                                         </div>
                                     </div>
-                                ))}
+                                )})}
                             </div>
                         </div>
                     </>
@@ -90,6 +107,7 @@ export default function EmployeeSchedulePage() {
                 </CardContent>
             </Card>
         )}
+        </div>
     </div>
   );
 }
