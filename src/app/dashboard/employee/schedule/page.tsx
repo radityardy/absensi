@@ -8,14 +8,14 @@ import { users, currentUser } from '@/lib/data';
 
 const colleagues = users.filter(user => user.id !== currentUser.id && user.role === 'employee');
 
+// Menambahkan shift untuk semua rekan kerja untuk kejelasan
 const colleagueShifts: { [key: string]: 'Pagi' | 'Siang' | 'Malam' | 'Middle' } = {
-    '3': 'Pagi', // Bob
-    '4': 'Siang', // Charlie
-    '5': 'Malam', // Diana
-    '6': 'Middle', // Ethan
-    '7': 'Pagi', // Fiona
+    '3': 'Pagi',      // Bob
+    '4': 'Siang',     // Charlie
+    '5': 'Malam',     // Diana
+    '6': 'Middle',    // Ethan
+    '7': 'Pagi',      // Fiona
 };
-
 
 export default function EmployeeSchedulePage() {
     const [selectedDate, setSelectedDate] = React.useState<Date | undefined>(new Date());
@@ -23,22 +23,15 @@ export default function EmployeeSchedulePage() {
     const dayOfWeek = selectedDate?.getDay() ?? -1;
     const isWorkDay = dayOfWeek > 0 && dayOfWeek < 6;
 
-    const morningShiftColleagues = colleagues.filter(c => colleagueShifts[c.id] === 'Pagi');
-    const middleShiftColleague = colleagues.find(c => colleagueShifts[c.id] === 'Middle');
+    // Filter semua rekan kerja yang bertugas pada hari kerja
+    const colleaguesOnDuty = isWorkDay ? colleagues.filter(c => colleagueShifts[c.id]) : [];
+    const morningShiftColleagues = colleaguesOnDuty.filter(c => colleagueShifts[c.id] === 'Pagi');
     
-    let colleaguesOnDuty = [];
-    if (isWorkDay) {
-        if (morningShiftColleagues.length === 1 && middleShiftColleague) {
-            // Jika hanya 1 di shift pagi, maka yang jaga adalah shift pagi dan middle
-            colleaguesOnDuty.push(morningShiftColleagues[0], middleShiftColleague);
-        } else {
-             colleaguesOnDuty = morningShiftColleagues;
-        }
-    }
-
+    // Tentukan jobdesk untuk pengguna saat ini
+    const currentUserJobdesk = morningShiftColleagues.length > 0 ? 'Handle WA' : 'Handle WA/Email';
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid gap-6 md:grid-cols-2">
        <div className="lg:col-span-1">
             <Card className="flex flex-col h-full">
                 <CardHeader>
@@ -88,7 +81,7 @@ export default function EmployeeSchedulePage() {
                                 <p className="font-bold text-primary">Shift Pagi</p>
                                 <p className="text-muted-foreground">09:00 - 17:00</p>
                                 <p className="text-muted-foreground">
-                                    Jobdesk: {colleaguesOnDuty.length >= 1 ? 'Handle WA' : 'Handle WA/Email'}
+                                    Jobdesk: {currentUserJobdesk}
                                 </p>
                             </div>
                         </div>
@@ -96,14 +89,17 @@ export default function EmployeeSchedulePage() {
                             <h3 className="font-semibold text-lg mb-2">Rekan Kerja yang Bertugas</h3>
                             <div className="space-y-4">
                                 {colleaguesOnDuty.length > 0 ? colleaguesOnDuty.map((colleague, index) => {
-                                    const shift = colleagueShifts[colleague.id] || 'N/A';
-                                    let jobdesk = '';
+                                    const shift = colleagueShifts[colleague.id];
+                                    let jobdeskInfo = '';
                                     if (shift === 'Pagi') {
-                                        // Jika ada 2 orang di shift pagi, jobdesk dibagi
-                                        if (colleaguesOnDuty.filter(c => colleagueShifts[c.id] === 'Pagi').length > 1) {
-                                            jobdesk = index === 0 ? '(Jobdesk: Handle Email)' : '(Jobdesk: Handle WA)';
+                                        // Jika ada lebih dari satu orang di shift pagi, bagi tugas
+                                        if (morningShiftColleagues.length > 1) {
+                                            const morningIndex = morningShiftColleagues.findIndex(c => c.id === colleague.id);
+                                            // Pengguna saat ini handle WA, jadi rekan kerja pagi pertama handle Email
+                                            jobdeskInfo = '(Jobdesk: Handle Email)';
                                         } else {
-                                             jobdesk = '(Jobdesk: Handle WA/Email)';
+                                            // Jika hanya satu rekan kerja pagi, dia handle email
+                                            jobdeskInfo = '(Jobdesk: Handle Email)';
                                         }
                                     }
 
@@ -116,11 +112,11 @@ export default function EmployeeSchedulePage() {
                                         <div>
                                             <p className="font-semibold">{colleague.name}</p>
                                             <p className="text-sm text-muted-foreground">
-                                                Shift: {shift} {jobdesk}
+                                                Shift: {shift} {jobdeskInfo}
                                             </p>
                                         </div>
                                     </div>
-                                )}) : <p className="text-sm text-muted-foreground">Tidak ada rekan kerja lain di shift Anda hari ini.</p>}
+                                )}) : <p className="text-sm text-muted-foreground">Tidak ada rekan kerja lain yang bertugas hari ini.</p>}
                             </div>
                         </div>
                     </>
