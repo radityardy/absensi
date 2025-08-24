@@ -688,11 +688,10 @@ export default function EmployeeDashboard() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-        const storedUser = sessionStorage.getItem('currentUser');
-        if (storedUser) {
-            setCurrentUser(JSON.parse(storedUser));
-        }
+    // This effect runs only on the client side
+    const storedUser = sessionStorage.getItem('currentUser');
+    if (storedUser) {
+        setCurrentUser(JSON.parse(storedUser));
     }
   }, []);
 

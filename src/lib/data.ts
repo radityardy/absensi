@@ -40,17 +40,3 @@ export const shiftSchedules: Record<Shift, { start: { hour: number, minute: numb
   'Unassigned': null,
   'Cuti': null,
 };
-
-
-export const getLoggedInUser = (): User | null => {
-    if (typeof window !== 'undefined') {
-        const storedUser = sessionStorage.getItem('currentUser');
-        if (storedUser) {
-            return JSON.parse(storedUser);
-        }
-    }
-    return null;
-}
-
-export const currentUser = getLoggedInUser() || users[1]; // Fallback to a default employee
-export const currentAdmin = users[0];

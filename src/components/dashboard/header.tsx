@@ -2,7 +2,6 @@
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { UserNav } from '@/components/dashboard/user-nav';
 import { usePathname } from 'next/navigation';
-import { users } from '@/lib/data';
 import React from 'react';
 import type { User } from '@/lib/types';
 
@@ -16,12 +15,9 @@ export function Header() {
         const storedUser = sessionStorage.getItem('currentUser');
         if (storedUser) {
             setUser(JSON.parse(storedUser));
-        } else {
-            // Fallback for admin or default
-            setUser(users.find(u => u.role === (isAdmin ? 'admin' : 'employee')) || users[0]);
         }
      }
-  }, [isAdmin, pathname]);
+  }, [pathname]); // Rerun when path changes
 
   if (!user) {
     return (
