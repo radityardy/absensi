@@ -6,6 +6,8 @@ export const users: User[] = [
   { id: '3', name: 'Bob Williams', email: 'bob@example.com', role: 'employee', avatarUrl: 'https://placehold.co/100x100.png', position: 'Backend Developer' },
   { id: '4', name: 'Charlie Brown', email: 'charlie@example.com', role: 'employee', avatarUrl: 'https://placehold.co/100x100.png', position: 'UI/UX Designer' },
   { id: '5', name: 'Diana Prince', email: 'diana@example.com', role: 'employee', avatarUrl: 'https://placehold.co/100x100.png', position: 'Project Manager' },
+  { id: '6', name: 'Ethan Hunt', email: 'ethan@example.com', role: 'employee', avatarUrl: 'https://placehold.co/100x100.png', position: 'QA Engineer' },
+  { id: '7', name: 'Fiona Glenanne', email: 'fiona@example.com', role: 'employee', avatarUrl: 'https://placehold.co/100x100.png', position: 'DevOps Specialist' },
 ];
 
 export const schedules: Schedule[] = [

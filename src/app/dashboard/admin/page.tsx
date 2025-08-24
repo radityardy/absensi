@@ -4,7 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ArrowUpRight, Users, Plane, CheckCircle, Bell, UserCheck } from 'lucide-react';
-import { leaveRequests, swapRequests, attendanceLogs } from '@/lib/data';
+import { leaveRequests, swapRequests, attendanceLogs, users } from '@/lib/data';
 
 const pendingRequests = [...leaveRequests, ...swapRequests].filter(r => r.status === 'Pending');
 const presentToday = attendanceLogs.filter(a => a.checkOut === null).length;
@@ -50,7 +50,7 @@ export default function AdminDashboard() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{users.length - 1}</div>
+            <div className="text-2xl font-bold">{users.filter(u => u.role === 'employee').length}</div>
             <p className="text-xs text-muted-foreground">Managed by system</p>
           </CardContent>
         </Card>

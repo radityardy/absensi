@@ -80,7 +80,7 @@ export default function LoginPage() {
               </Button>
             </div>
             <div className="mt-4 text-center text-sm">
-              Hint: use 'admin@example.com' or 'alice@example.com'.
+              Hint: use 'admin@example.com' or one of the employee emails like 'alice@example.com'.
             </div>
           </div>
         </CardContent>
