@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -30,7 +29,7 @@ import { Label } from "@/components/ui/label"
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-const initialUsers = users.filter(u => u.role === 'employee');
+const initialUsers = users.filter(u => u.role !== 'admin');
 
 export default function AdminEmployeesPage() {
     const [employeeUsers, setEmployeeUsers] = React.useState<User[]>(initialUsers);
@@ -42,14 +41,14 @@ export default function AdminEmployeesPage() {
         if (!newEmployee.name || !newEmployee.email || !newEmployee.password || !newEmployee.role) {
             toast({
                 variant: 'destructive',
-                title: 'Gagal Menambah Karyawan',
-                description: 'Semua kolom harus diisi.',
+                title: 'Failed to Add Employee',
+                description: 'All fields are required.',
             });
             return;
         }
 
         const newUser: User = {
-            id: `u${employeeUsers.length + 10}`,
+            id: `u${users.length + employeeUsers.length + 1}`,
             name: newEmployee.name,
             email: newEmployee.email,
             role: newEmployee.role,
@@ -60,8 +59,8 @@ export default function AdminEmployeesPage() {
         setEmployeeUsers(prevUsers => [...prevUsers, newUser]);
 
         toast({
-            title: 'Karyawan Ditambahkan',
-            description: `${newEmployee.name} telah berhasil ditambahkan.`,
+            title: 'Employee Added',
+            description: `${newEmployee.name} has been successfully added.`,
         });
 
         // Reset form and close dialog
@@ -74,25 +73,25 @@ export default function AdminEmployeesPage() {
       <CardHeader>
         <div className="flex items-center justify-between">
             <div>
-                <CardTitle>Manajemen Karyawan</CardTitle>
-                <CardDescription>Tambah, lihat, dan kelola karyawan Anda.</CardDescription>
+                <CardTitle>Employee Management</CardTitle>
+                <CardDescription>Add, view, and manage your employees.</CardDescription>
             </div>
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                 <DialogTrigger asChild>
                     <Button>
-                        <UserPlus className="mr-2 h-4 w-4" /> Tambah Karyawan
+                        <UserPlus className="mr-2 h-4 w-4" /> Add Employee
                     </Button>
                 </DialogTrigger>
                 <DialogContent className="sm:max-w-[425px]">
                     <DialogHeader>
-                        <DialogTitle>Tambah Karyawan Baru</DialogTitle>
+                        <DialogTitle>Add New Employee</DialogTitle>
                         <DialogDescription>
-                            Isi detail di bawah ini untuk menambahkan karyawan baru. Klik simpan jika sudah selesai.
+                            Fill in the details below to add a new employee. Click save when you're done.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4 py-4">
                         <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="name" className="text-right">Nama</Label>
+                            <Label htmlFor="name" className="text-right">Name</Label>
                             <Input id="name" value={newEmployee.name} onChange={(e) => setNewEmployee({...newEmployee, name: e.target.value})} className="col-span-3" />
                         </div>
                         <div className="grid grid-cols-4 items-center gap-4">
@@ -103,7 +102,7 @@ export default function AdminEmployeesPage() {
                             <Label htmlFor="role" className="text-right">Role</Label>
                             <Select value={newEmployee.role} onValueChange={(value: 'admin' | 'employee') => setNewEmployee({...newEmployee, role: value})}>
                                 <SelectTrigger className="col-span-3">
-                                    <SelectValue placeholder="Pilih role" />
+                                    <SelectValue placeholder="Select role" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="employee">Employee</SelectItem>
@@ -117,7 +116,7 @@ export default function AdminEmployeesPage() {
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button type="button" onClick={handleAddEmployee}>Simpan Perubahan</Button>
+                        <Button type="button" onClick={handleAddEmployee}>Save Changes</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -127,9 +126,9 @@ export default function AdminEmployeesPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Karyawan</TableHead>
+              <TableHead>Employee</TableHead>
               <TableHead>Email</TableHead>
-              <TableHead className="text-right">Aksi</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -149,14 +148,14 @@ export default function AdminEmployeesPage() {
                    <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" className="h-8 w-8 p-0">
-                          <span className="sr-only">Buka menu</span>
+                          <span className="sr-only">Open menu</span>
                           <MoreHorizontal className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Aksi</DropdownMenuLabel>
+                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
                         <DropdownMenuItem>Edit</DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10">Hapus</DropdownMenuItem>
+                        <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10">Delete</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                 </TableCell>

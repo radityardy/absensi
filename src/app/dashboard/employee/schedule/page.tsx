@@ -35,8 +35,8 @@ export default function EmployeeSchedulePage() {
        <div className="lg:col-span-1">
             <Card className="flex flex-col h-full">
                 <CardHeader>
-                <CardTitle>Jadwal Saya</CardTitle>
-                <CardDescription>Berikut adalah jadwal kerja Anda untuk bulan ini. Klik pada tanggal untuk melihat detail.</CardDescription>
+                <CardTitle>My Schedule</CardTitle>
+                <CardDescription>This is your work schedule for the month. Click a date to see details.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex-1 flex justify-center items-center">
                     <Calendar
@@ -54,10 +54,10 @@ export default function EmployeeSchedulePage() {
                         DayContent: ({ date }) => {
                         const day = date.getDay();
                         if (day > 0 && day < 6) {
-                            return <div className="text-xs text-primary mt-1">Pagi</div>;
+                            return <div className="text-xs text-primary mt-1">Morning</div>;
                         }
                         if (day === 0 || day === 6){
-                            return <div className="text-xs text-muted-foreground mt-1">Libur</div>;
+                            return <div className="text-xs text-muted-foreground mt-1">Off</div>;
                         }
                         return null;
                         },
@@ -70,36 +70,29 @@ export default function EmployeeSchedulePage() {
         {selectedDate && (
              <Card>
                 <CardHeader>
-                    <CardTitle>Detail untuk {selectedDate.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</CardTitle>
+                    <CardTitle>Details for {selectedDate.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">
                    {isWorkDay ? (
                     <>
                         <div>
-                            <h3 className="font-semibold text-lg mb-2">Jadwal Anda</h3>
+                            <h3 className="font-semibold text-lg mb-2">Your Schedule</h3>
                             <div className="p-4 bg-accent/50 rounded-md">
-                                <p className="font-bold text-primary">Shift Pagi</p>
-                                <p className="text-muted-foreground">09:00 - 17:00</p>
+                                <p className="font-bold text-primary">Morning Shift</p>
+                                <p className="text-muted-foreground">09:00 AM - 05:00 PM</p>
                                 <p className="text-muted-foreground">
                                     Jobdesk: {currentUserJobdesk}
                                 </p>
                             </div>
                         </div>
                         <div>
-                            <h3 className="font-semibold text-lg mb-2">Rekan Kerja yang Bertugas</h3>
+                            <h3 className="font-semibold text-lg mb-2">Colleagues on Duty</h3>
                             <div className="space-y-4">
                                 {colleaguesOnDuty.length > 0 ? colleaguesOnDuty.map((colleague) => {
                                     const shift = colleagueShifts[colleague.id];
                                     let jobdeskInfo = '';
                                     if (shift === 'Pagi') {
-                                        // Jika ada lebih dari satu orang di shift pagi, bagi tugas
-                                        if (morningShiftColleagues.length > 1) {
-                                            // Pengguna saat ini handle WA, jadi rekan kerja pagi pertama handle Email
-                                            jobdeskInfo = '(Jobdesk: Handle Email)';
-                                        } else {
-                                            // Jika hanya satu rekan kerja pagi, dia handle email
-                                            jobdeskInfo = '(Jobdesk: Handle Email)';
-                                        }
+                                        jobdeskInfo = '(Jobdesk: Handle Email)';
                                     }
 
                                     return (
@@ -115,14 +108,14 @@ export default function EmployeeSchedulePage() {
                                             </p>
                                         </div>
                                     </div>
-                                )}) : <p className="text-sm text-muted-foreground">Tidak ada rekan kerja lain yang bertugas hari ini.</p>}
+                                )}) : <p className="text-sm text-muted-foreground">No other colleagues are on duty today.</p>}
                             </div>
                         </div>
                     </>
                    ) : (
                     <div className="flex flex-col items-center justify-center text-center p-8 bg-accent/50 h-full rounded-md">
-                        <p className="text-lg font-semibold">Anda sedang libur.</p>
-                        <p className="text-muted-foreground">Tidak ada jadwal untuk tanggal ini.</p>
+                        <p className="text-lg font-semibold">You're on a day off.</p>
+                        <p className="text-muted-foreground">No schedule for this date.</p>
                     </div>
                    )}
                 </CardContent>
