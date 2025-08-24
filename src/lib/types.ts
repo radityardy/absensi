@@ -11,7 +11,7 @@ export type Schedule = {
   id: string;
   userId: string;
   date: Date;
-  shift: 'Pagi 1' | 'Pagi 2' | 'Middle' | 'Siang' | 'Malam' | 'Off' | 'Unassigned' | 'Cuti';
+  shift: 'Pagi' | 'Middle' | 'Siang' | 'Malam' | 'Off' | 'Cuti';
 };
 
 export type LeaveRequest = {

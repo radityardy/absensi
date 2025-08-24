@@ -7,7 +7,6 @@ import type { User } from '@/lib/types';
 
 export function Header() {
   const pathname = usePathname();
-  const isAdmin = pathname.includes('/admin');
   const [user, setUser] = React.useState<User | null>(null);
 
   React.useEffect(() => {
@@ -17,25 +16,19 @@ export function Header() {
             setUser(JSON.parse(storedUser));
         }
      }
-  }, [pathname]); // Rerun when path changes
+  }, []); 
 
-  if (!user) {
-    return (
-     <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-card/80 px-4 backdrop-blur-sm sm:h-16 sm:px-6">
-        {/* Placeholder or loading state */}
-     </header>
-    );
-  }
+  const isEmployeeDashboard = !pathname.includes('/admin')
 
   return (
     <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-card/80 px-4 backdrop-blur-sm sm:h-16 sm:px-6">
-      {isAdmin && <SidebarTrigger className="md:hidden" />}
+      {!isEmployeeDashboard && <SidebarTrigger className="md:hidden" />}
       <div className="flex-1">
         <h1 className="text-lg font-semibold capitalize md:text-xl">
           {pathname.split('/').pop()?.replace('-', ' ') || 'Dashboard'}
         </h1>
       </div>
-      <UserNav user={user} />
+      {user && <UserNav user={user} />}
     </header>
   );
 }
