@@ -13,7 +13,7 @@ export default function EmployeeSchedulePage() {
           <CardDescription>Here is your work schedule for the month. Click on a date to see details.</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="p-4 border rounded-md">
+          <div className="border rounded-md">
             <Calendar
               mode="single"
               selected={new Date()}
