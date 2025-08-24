@@ -10,33 +10,76 @@ import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Calendar as CalendarIcon, Send, Replace } from 'lucide-react';
+import { Calendar as CalendarIcon, Replace } from 'lucide-react';
 import { swapRequests, users, currentUser } from '@/lib/data';
+import { useToast } from '@/hooks/use-toast';
+import type { SwapRequest, User } from '@/lib/types';
 
 const colleagues = users.filter(u => u.role === 'employee' && u.id !== currentUser.id);
-const userSwapRequests = swapRequests.filter(r => r.requestingUserId === currentUser.id);
+const initialUserSwapRequests = swapRequests.filter(
+  r => r.requestingUserId === currentUser.id || r.requestedUserId === currentUser.id
+);
 
 export default function EmployeeSwapPage() {
     const [yourShiftDate, setYourShiftDate] = React.useState<Date | undefined>();
     const [theirShiftDate, setTheirShiftDate] = React.useState<Date | undefined>();
+    const [colleagueId, setColleagueId] = React.useState<string | undefined>();
+    const [history, setHistory] = React.useState<SwapRequest[]>(initialUserSwapRequests);
+    const { toast } = useToast();
     const tomorrow = addDays(new Date(), 1);
+
+    const handleSendRequest = () => {
+        const selectedColleague = colleagues.find(c => c.id === colleagueId);
+
+        if (!yourShiftDate || !theirShiftDate || !selectedColleague) {
+            toast({
+                variant: 'destructive',
+                title: 'Gagal Mengirim Permintaan',
+                description: 'Silakan isi semua kolom sebelum mengirim.',
+            });
+            return;
+        }
+
+        const newRequest: SwapRequest = {
+            id: `sw${history.length + 10}`,
+            requestingUserId: currentUser.id,
+            requestingUserName: currentUser.name,
+            requestedUserId: selectedColleague.id,
+            requestedUserName: selectedColleague.name,
+            requestingUserShift: { date: yourShiftDate, shift: 'Morning' }, // Assuming a default shift
+            requestedUserShift: { date: theirShiftDate, shift: 'Afternoon' }, // Assuming a default shift
+            status: 'Pending',
+        };
+
+        setHistory(prev => [newRequest, ...prev]);
+
+        // Reset form
+        setYourShiftDate(undefined);
+        setTheirShiftDate(undefined);
+        setColleagueId(undefined);
+
+        toast({
+            title: 'Permintaan Terkirim',
+            description: 'Permintaan pertukaran Anda telah berhasil dikirim.',
+        });
+    };
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <Card>
         <CardHeader>
-          <CardTitle>Request Schedule Swap</CardTitle>
-          <CardDescription>Propose a shift swap with a colleague.</CardDescription>
+          <CardTitle>Minta Tukar Jadwal</CardTitle>
+          <CardDescription>Usulkan pertukaran shift dengan rekan kerja.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="space-y-4">
             <div>
-              <Label>Your Shift to Swap</Label>
+              <Label>Shift Anda untuk Ditukar</Label>
               <Popover>
                   <PopoverTrigger asChild>
                   <Button variant="outline" className="w-full justify-start text-left font-normal mt-2">
                       <CalendarIcon className="mr-2 h-4 w-4" />
-                      {yourShiftDate ? format(yourShiftDate, 'PPP') : <span>Select your shift date</span>}
+                      {yourShiftDate ? format(yourShiftDate, 'PPP') : <span>Pilih tanggal shift Anda</span>}
                   </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0" align="start">
@@ -51,10 +94,10 @@ export default function EmployeeSwapPage() {
             </div>
 
             <div>
-              <Label>Colleague to Swap With</Label>
-              <Select>
+              <Label>Rekan Kerja untuk Diajak Tukar</Label>
+              <Select value={colleagueId} onValueChange={setColleagueId}>
                 <SelectTrigger className="w-full mt-2">
-                  <SelectValue placeholder="Select a colleague" />
+                  <SelectValue placeholder="Pilih rekan kerja" />
                 </SelectTrigger>
                 <SelectContent>
                   {colleagues.map(colleague => (
@@ -65,12 +108,12 @@ export default function EmployeeSwapPage() {
             </div>
             
             <div>
-              <Label>Their Shift to Swap</Label>
+              <Label>Shift Mereka untuk Ditukar</Label>
               <Popover>
                   <PopoverTrigger asChild>
                   <Button variant="outline" className="w-full justify-start text-left font-normal mt-2">
                       <CalendarIcon className="mr-2 h-4 w-4" />
-                       {theirShiftDate ? format(theirShiftDate, 'PPP') : <span>Select their shift date</span>}
+                       {theirShiftDate ? format(theirShiftDate, 'PPP') : <span>Pilih tanggal shift mereka</span>}
                   </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0" align="start">
@@ -84,30 +127,30 @@ export default function EmployeeSwapPage() {
               </Popover>
             </div>
           </div>
-          <Button className="w-full">
+          <Button className="w-full" onClick={handleSendRequest}>
             <Replace className="mr-2 h-4 w-4" />
-            Send Swap Request
+            Kirim Permintaan Tukar
           </Button>
         </CardContent>
       </Card>
       
       <Card>
         <CardHeader>
-          <CardTitle>My Swap History</CardTitle>
-          <CardDescription>Your past and pending swap requests.</CardDescription>
+          <CardTitle>Riwayat Pertukaran Saya</CardTitle>
+          <CardDescription>Riwayat permintaan pertukaran Anda yang lalu dan yang tertunda.</CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>With</TableHead>
-                <TableHead>Your Date</TableHead>
-                <TableHead>Their Date</TableHead>
+                <TableHead>Dengan</TableHead>
+                <TableHead>Tanggal Anda</TableHead>
+                <TableHead>Tanggal Mereka</TableHead>
                 <TableHead>Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {userSwapRequests.map(request => (
+              {history.map(request => (
                 <TableRow key={request.id}>
                   <TableCell>{request.requestedUserName}</TableCell>
                   <TableCell>{request.requestingUserShift.date.toLocaleDateString()}</TableCell>
